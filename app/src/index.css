@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    @apply bg-white text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply font-sans text-[15px] leading-normal;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* stops iPhone zooming into fields */
+  }
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded border border-ink-line bg-white px-3 py-2.5 text-ink placeholder:text-slate-400
+      focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .card {
+    @apply rounded border border-ink-line bg-white;
+  }
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Service report printing */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
