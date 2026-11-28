@@ -17,7 +17,7 @@ export default function MorePage() {
     { to: "/o/more/options", label: "Report dropdowns", sub: "Faults, work done, parts, reasons", icon: ListChecks, adminOnly: true },
     { to: "/o/more/company", label: "Company details", sub: "Logo, address, GSTIN on reports", icon: Settings, adminOnly: true },
     { to: "/o/more/activity", label: "Activity log", sub: "Who changed what", icon: Activity, adminOnly: true },
-    { to: "/o/more/profile", label: "My profile", sub: "Sync status, sign out", icon: User },
+    { to: "/o/more/profile", label: "My profile", sub: "Light / dark mode, sync status, sign out", icon: User },
   ];
   return (
     <>
@@ -28,7 +28,7 @@ export default function MorePage() {
             .filter((i) => admin || !i.adminOnly)
             .map(({ to, label, sub, icon: Icon }) => (
               <button key={to} onClick={() => navigate(to)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-brand-tint">
-                <Icon className="h-5 w-5 text-brand" strokeWidth={1.8} />
+                <Icon className="h-5 w-5 text-accent" strokeWidth={1.8} />
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] font-medium">{label}</div>
                   <div className="truncate text-xs text-ink-muted">{sub}</div>
@@ -37,7 +37,7 @@ export default function MorePage() {
               </button>
             ))}
         </div>
-        <button onClick={signOut} className="mt-6 flex w-full items-center justify-center gap-2 py-3 text-sm font-semibold text-red-700">
+        <button onClick={signOut} className="mt-6 flex w-full items-center justify-center gap-2 py-3 text-sm font-semibold text-danger">
           <LogOut className="h-4 w-4" /> Sign out
         </button>
       </Page>

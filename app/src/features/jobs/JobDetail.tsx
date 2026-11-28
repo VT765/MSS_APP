@@ -65,7 +65,7 @@ export default function JobDetail() {
                 <InfoRow label="Reported by">
                   {job.caller_name}
                   {job.caller_phone && (
-                    <a className="ml-2 text-brand underline" href={telLink(job.caller_phone)!}>
+                    <a className="ml-2 text-accent underline" href={telLink(job.caller_phone)!}>
                       {job.caller_phone}
                     </a>
                   )}
@@ -549,11 +549,11 @@ function Photos({ job, canAdd }: { job: Job; canAdd: boolean }) {
               <img src={urls[p.storage_path]} alt={p.caption ?? "Job photo"} className="aspect-square w-full rounded object-cover" />
             </a>
           ) : (
-            <div key={p.id} className="aspect-square rounded bg-slate-100" />
+            <div key={p.id} className="aspect-square rounded bg-muted" />
           ),
         )}
         {pending.map((p) => (
-          <div key={p.id} className="flex aspect-square items-center justify-center rounded border border-dashed border-brand text-center text-[11px] text-brand">
+          <div key={p.id} className="flex aspect-square items-center justify-center rounded border border-dashed border-brand text-center text-[11px] text-accent">
             Saved on phone
           </div>
         ))}

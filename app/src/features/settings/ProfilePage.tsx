@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { LogOut, RefreshCw, Trash2 } from "lucide-react";
+import { LogOut, Moon, RefreshCw, Smartphone, Sun, Trash2 } from "lucide-react";
+import { setThemePref, useThemePref, type ThemePref } from "../../shared/lib/theme";
 import { useAuth, useMe } from "../../shared/lib/auth";
 import { fmtDateTime, roleLabel } from "../../shared/lib/format";
 import { discard, flush, retry, useOutbox } from "../../shared/offline/outbox";
@@ -27,6 +28,9 @@ export default function ProfilePage() {
           {me.area && <InfoRow label="Area">{me.area}</InfoRow>}
         </div>
 
+        <SectionTitle>Appearance</SectionTitle>
+        <ThemePicker />
+
         <SectionTitle
           action={
             items.length > 0 && (
@@ -46,7 +50,7 @@ export default function ProfilePage() {
               <div key={i.id} className="p-3">
                 <div className="text-sm font-medium">{i.label}</div>
                 <div className="text-xs text-ink-muted">Saved {fmtDateTime(i.createdAt)}</div>
-                {i.error && <div className={`mt-1 text-xs ${i.failed ? "text-red-700" : "text-ink-muted"}`}>{i.failed ? `Refused by server: ${i.error}` : `Last try: ${i.error}`}</div>}
+                {i.error && <div className={`mt-1 text-xs ${i.failed ? "text-danger" : "text-ink-muted"}`}>{i.failed ? `Refused by server: ${i.error}` : `Last try: ${i.error}`}</div>}
                 {i.failed && (
                   <div className="mt-2 flex gap-2">
                     <Button small variant="secondary" onClick={() => retry(i.id)}>
@@ -90,5 +94,36 @@ export default function ProfilePage() {
         <p className="text-sm text-ink-muted">It will be deleted from this phone and never reach the office. Ask the office first if unsure.</p>
       </Sheet>
     </>
+  );
+}
+
+function ThemePicker() {
+  const pref = useThemePref();
+  const options: { value: ThemePref; label: string; icon: typeof Sun }[] = [
+    { value: "light", label: "Light", icon: Sun },
+    { value: "dark", label: "Dark", icon: Moon },
+    { value: "system", label: "Match phone", icon: Smartphone },
+  ];
+  return (
+    <div className="card grid grid-cols-3 gap-1 p-1" role="radiogroup" aria-label="Appearance">
+      {options.map(({ value, label, icon: Icon }) => {
+        const on = pref === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => setThemePref(value)}
+            className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-md text-xs font-semibold transition-colors duration-fast ${
+              on ? "bg-brand text-white" : "text-ink-muted hover:bg-muted active:bg-muted-strong"
+            }`}
+          >
+            <Icon className="h-5 w-5" aria-hidden />
+            {label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

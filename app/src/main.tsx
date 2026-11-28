@@ -5,6 +5,10 @@ import { registerSW } from "virtual:pwa-register";
 import { Providers } from "./app/providers";
 import App from "./app/App";
 import "./index.css";
+import { startTheme } from "./shared/lib/theme";
+
+// light / dark before the first paint
+startTheme();
 
 // Installable app + automatic updates when a new version is deployed
 registerSW({ immediate: true });

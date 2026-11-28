@@ -231,7 +231,7 @@ function ReportFlowInner({ job }: { job: Job }) {
       <>
         <TopBar title="Report ready" subtitle={job.job_number} />
         <Page className="space-y-4 text-center">
-          <CheckCircle2 className="mx-auto mt-6 h-16 w-16 text-brand" />
+          <CheckCircle2 className="mx-auto mt-6 h-16 w-16 text-accent" />
           <div>
             <h2 className="text-xl font-semibold">Job completed</h2>
             <p className="mt-1 text-sm text-ink-muted">
@@ -298,7 +298,7 @@ function ReportFlowInner({ job }: { job: Job }) {
         <TopBar back title="Check report" subtitle={job.job_number} right={<Button small variant="ghost" onClick={() => setStep("form")}>Edit</Button>} />
         <Page className="space-y-4">
           <div className="card p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-brand">Service summary</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-accent">Service summary</div>
             <p className="mt-2 text-[15px] leading-relaxed text-ink">{preview}</p>
             {remarks.trim() && <p className="mt-2 text-sm text-ink-muted">Remarks: {remarks.trim()}</p>}
           </div>
@@ -439,16 +439,16 @@ function EquipmentSection({ group, options, onChange }: { group: Group; options:
   return (
     <div className="card mb-3 overflow-hidden">
       <div className="flex items-center justify-between bg-brand-tint px-3 py-2.5">
-        <div className="font-semibold text-brand">{label}</div>
+        <div className="font-semibold text-accent">{label}</div>
         <div className="flex items-center gap-1">
           <span className="mr-1 text-xs text-ink-muted">How many</span>
-          <button type="button" onClick={remove} disabled={units.length <= 1} className="rounded border border-ink-line bg-white p-1.5 disabled:opacity-40" aria-label={`One less ${label}`}>
+          <button type="button" onClick={remove} disabled={units.length <= 1} className="rounded border border-ink-line bg-surface p-1.5 disabled:opacity-40" aria-label={`One less ${label}`}>
             <Minus className="h-4 w-4" />
           </button>
           <span className="w-8 text-center font-semibold" aria-live="polite">
             {units.length}
           </span>
-          <button type="button" onClick={add} disabled={units.length >= MAX_UNITS} className="rounded border border-ink-line bg-white p-1.5 disabled:opacity-40" aria-label={`One more ${label}`}>
+          <button type="button" onClick={add} disabled={units.length >= MAX_UNITS} className="rounded border border-ink-line bg-surface p-1.5 disabled:opacity-40" aria-label={`One more ${label}`}>
             <Plus className="h-4 w-4" />
           </button>
         </div>

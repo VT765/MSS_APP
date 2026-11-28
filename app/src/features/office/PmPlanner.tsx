@@ -112,7 +112,7 @@ export default function PmPlanner() {
               </h3>
               {w !== "planned" && (
                 <button
-                  className="text-sm font-medium text-brand"
+                  className="text-sm font-medium text-accent"
                   onClick={() => {
                     const n = new Set(picked);
                     const all = jobs.every((j) => n.has(j.id));
@@ -138,7 +138,7 @@ export default function PmPlanner() {
       </Page>
 
       {picked.size > 0 && (
-        <div className="fixed inset-x-0 bottom-[68px] z-20 mx-auto max-w-md border-t border-ink-line bg-white px-4 py-3">
+        <div className="fixed inset-x-0 bottom-[68px] z-20 mx-auto max-w-md border-t border-ink-line bg-surface px-4 py-3">
           <Button full onClick={() => setAssignOpen(true)}>
             Assign {picked.size} visit{picked.size > 1 ? "s" : ""}
           </Button>

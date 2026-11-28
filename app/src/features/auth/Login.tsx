@@ -3,6 +3,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../../shared/lib/auth";
 import { errorText, isConfigured } from "../../shared/lib/supabase";
 import { Button, ErrorBox } from "../../shared/ui/ui";
+import { LogoMark } from "../../shared/ui/LogoMark";
 
 export default function Login() {
   const { signIn } = useAuth();
@@ -27,7 +28,7 @@ export default function Login() {
   return (
     <div className="pt-safe mx-auto flex min-h-[100dvh] max-w-md flex-col px-6">
       <div className="mt-16 flex flex-col items-center text-center">
-        <img src="/icons/logo-mark.svg" alt="Maruti Sales & Service logo" className="login-logo h-20 w-auto" />
+        <LogoMark className="login-logo h-20 w-auto text-accent" />
         <h1 className="mt-4 text-2xl font-bold">Maruti Sales &amp; Service</h1>
         <p className="mt-1 text-sm text-ink-muted">One login for office, admin and technicians</p>
       </div>

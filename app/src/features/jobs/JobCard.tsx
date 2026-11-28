@@ -52,7 +52,7 @@ export function JobCard({
           </span>
         )}
         {(job.scheduled_date || job.due_date) && (
-          <span className={`inline-flex items-center gap-1 ${overdue ? "font-semibold text-red-700" : ""}`}>
+          <span className={`inline-flex items-center gap-1 ${overdue ? "font-semibold text-danger" : ""}`}>
             <CalendarDays className="h-3.5 w-3.5" />
             {job.scheduled_date ? `Planned ${fmtShortDate(job.scheduled_date)}` : `Due ${fmtShortDate(job.due_date)}`}
           </span>

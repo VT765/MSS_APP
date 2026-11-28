@@ -1,36 +1,45 @@
 /** @type {import('tailwindcss').Config} */
 // Design tokens (Minimalism & Swiss style, brand navy). Use these names, not raw hex, in components.
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      // Every colour is a theme variable (see src/index.css :root / .dark), so light and dark
+      // mode come from the same class names.
       colors: {
         brand: {
-          DEFAULT: "#1E3A8A", // primary
-          dark: "#172E6E", // pressed
-          tint: "#EFF4FF", // selected / soft background
-          50: "#EFF4FF",
-          100: "#DBE6FE",
-          600: "#2547A8",
+          DEFAULT: "rgb(var(--brand) / <alpha-value>)", // fills: buttons, selected chips
+          dark: "rgb(var(--brand-dark) / <alpha-value>)", // pressed
+          600: "rgb(var(--brand-600) / <alpha-value>)", // hover
+          tint: "rgb(var(--brand-tint) / <alpha-value>)", // soft selected background
+          50: "rgb(var(--brand-tint) / <alpha-value>)",
+          100: "rgb(var(--brand-100) / <alpha-value>)",
         },
+        accent: "rgb(var(--accent) / <alpha-value>)", // brand-coloured TEXT and icons (lighter in dark mode)
         ink: {
-          DEFAULT: "#0F172A", // text
-          muted: "#475569", // secondary text (≥4.5:1 on white and canvas)
-          line: "#E2E8F0", // borders
+          DEFAULT: "rgb(var(--ink) / <alpha-value>)", // main text
+          muted: "rgb(var(--ink-muted) / <alpha-value>)", // secondary text (≥4.5:1 in both themes)
+          line: "rgb(var(--line) / <alpha-value>)", // borders, dividers
         },
-        canvas: "#F4F6FB", // app background behind cards
-        success: { DEFAULT: "#15803D", tint: "#ECFDF3" },
-        warn: { DEFAULT: "#B45309", tint: "#FFFBEB" },
-        danger: { DEFAULT: "#B91C1C", tint: "#FEF2F2" },
+        canvas: "rgb(var(--canvas) / <alpha-value>)", // app background behind cards
+        surface: "rgb(var(--surface) / <alpha-value>)", // cards, sheets, inputs, bars
+        muted: { DEFAULT: "rgb(var(--muted) / <alpha-value>)", strong: "rgb(var(--muted-strong) / <alpha-value>)" }, // quiet fills, hover, skeletons
+        "line-strong": "rgb(var(--line-strong) / <alpha-value>)",
+        faint: "rgb(var(--faint) / <alpha-value>)", // placeholders, chevrons, inactive dots
+        chrome: "rgb(var(--chrome) / <alpha-value>)", // dark bars: toasts, offline bar, PDF viewer header
+        success: { DEFAULT: "rgb(var(--success) / <alpha-value>)", tint: "rgb(var(--success-tint) / <alpha-value>)" },
+        warn: { DEFAULT: "rgb(var(--warn) / <alpha-value>)", tint: "rgb(var(--warn-tint) / <alpha-value>)" },
+        danger: { DEFAULT: "rgb(var(--danger) / <alpha-value>)", tint: "rgb(var(--danger-tint) / <alpha-value>)" },
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
       },
       borderRadius: { DEFAULT: "10px", lg: "14px", xl: "18px" },
       boxShadow: {
-        card: "0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.06)",
-        raised: "0 8px 24px rgba(15,23,42,.10)",
-        nav: "0 -1px 0 rgba(15,23,42,.06), 0 -6px 20px rgba(15,23,42,.05)",
+        card: "var(--shadow-card)",
+        raised: "var(--shadow-raised)",
+        nav: "var(--shadow-nav)",
       },
       transitionDuration: { fast: "120ms", base: "200ms" },
       keyframes: {

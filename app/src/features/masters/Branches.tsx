@@ -467,7 +467,7 @@ export function BranchImport() {
         <Notice>
           In Excel, keep these column headings in the first row, then <b>File → Save As → CSV</b>. Only <b>bank</b> and <b>name</b> are required.
         </Notice>
-        <pre className="overflow-x-auto rounded bg-slate-50 p-3 text-[11px] leading-relaxed">{CSV_HELP}</pre>
+        <pre className="overflow-x-auto rounded bg-muted p-3 text-[11px] leading-relaxed">{CSV_HELP}</pre>
         <Field label="Choose CSV file">
           <input
             type="file"

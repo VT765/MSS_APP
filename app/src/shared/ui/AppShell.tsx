@@ -19,7 +19,7 @@ export function AppShell({ nav, children }: { nav: NavItem[]; children: ReactNod
       <SyncBar />
       <Toaster />
       <div className="flex-1 pb-[calc(84px+env(safe-area-inset-bottom))]">{children}</div>
-      <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md bg-white/95 shadow-nav backdrop-blur">
+      <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md bg-surface/95 shadow-nav backdrop-blur">
         <div className="flex px-1">
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -28,7 +28,7 @@ export function AppShell({ nav, children }: { nav: NavItem[]; children: ReactNod
               end={end}
               className={({ isActive }) =>
                 `group flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors duration-fast ${
-                  isActive ? "text-brand" : "text-ink-muted hover:text-ink"
+                  isActive ? "text-accent" : "text-ink-muted hover:text-ink"
                 }`
               }
             >
@@ -36,7 +36,7 @@ export function AppShell({ nav, children }: { nav: NavItem[]; children: ReactNod
                 <>
                   <span
                     className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-base ${
-                      isActive ? "bg-brand-tint" : "group-active:bg-slate-100"
+                      isActive ? "bg-brand-tint" : "group-active:bg-muted"
                     }`}
                   >
                     <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.2 : 1.8} aria-hidden />
@@ -61,7 +61,7 @@ function SyncBar() {
   return (
     <div
       className={`pt-safe sticky top-0 z-30 flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-medium ${
-        failed ? "bg-red-600 text-white" : online ? "bg-brand text-white" : "bg-ink text-white"
+        failed ? "bg-red-700 text-white" : online ? "bg-brand text-white" : "bg-chrome text-white"
       }`}
     >
       {!online ? <CloudOff className="h-3.5 w-3.5" /> : <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />}
@@ -78,12 +78,12 @@ function SyncBar() {
 export function TopBar({ title, subtitle, back, right }: { title: string; subtitle?: string; back?: boolean | string; right?: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <header className="sticky top-0 z-10 border-b border-ink-line/70 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-10 border-b border-ink-line/70 bg-surface/90 backdrop-blur">
       <div className="flex min-h-[60px] items-center gap-1 px-4">
         {back && (
           <button
             onClick={() => (typeof back === "string" ? navigate(back) : window.history.length > 1 ? navigate(-1) : navigate("/"))}
-            className="-ml-3 flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-slate-100 active:bg-slate-200"
+            className="-ml-3 flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-muted active:bg-muted-strong"
             aria-label="Back"
           >
             <ChevronLeft className="h-5 w-5" />

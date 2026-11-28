@@ -48,7 +48,7 @@ export default function OfficeHome() {
           <StatCard label="PM due this month" value={c?.pm_due_month} icon={<CalendarClock className="h-5 w-5" />} onClick={() => navigate("/o/pm?w=month")} />
         </div>
         {!!c?.amc_expiring_30d && (
-          <button onClick={() => navigate("/o/amc?f=expiring")} className="press mt-2 flex min-h-[52px] w-full items-center gap-3 rounded-lg border border-warn/30 bg-warn-tint p-3 text-left text-sm text-amber-900">
+          <button onClick={() => navigate("/o/amc?f=expiring")} className="press mt-2 flex min-h-[52px] w-full items-center gap-3 rounded-lg border border-warn/30 bg-warn-tint p-3 text-left text-sm text-warn">
             <FileWarning className="h-5 w-5 shrink-0 text-warn" aria-hidden />
             <span>
               <b>{c.amc_expiring_30d}</b> AMC contract{c.amc_expiring_30d > 1 ? "s" : ""} end in the next 30 days. Tap to renew.
@@ -74,7 +74,7 @@ export default function OfficeHome() {
             <div key={tech.id} className="card p-3.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-tint text-sm font-bold text-brand" aria-hidden>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-tint text-sm font-bold text-accent" aria-hidden>
                     {initials(tech.full_name)}
                   </span>
                   <div className="font-semibold">{tech.full_name}</div>
@@ -89,7 +89,7 @@ export default function OfficeHome() {
                 <ul className="mt-2 space-y-1.5">
                   {jobs.map((j) => (
                     <li key={j.id}>
-                      <Link to={`/o/jobs/${j.id}`} className="-mx-1.5 flex min-h-[44px] items-center justify-between gap-2 rounded px-1.5 text-sm hover:bg-slate-50 active:bg-brand-tint">
+                      <Link to={`/o/jobs/${j.id}`} className="-mx-1.5 flex min-h-[44px] items-center justify-between gap-2 rounded px-1.5 text-sm hover:bg-muted active:bg-brand-tint">
                         <span className="truncate">
                           {j.bank_code} {j.site_name} <span className="text-ink-muted">· {j.job_type === "pm" ? "PM" : "Complaint"}</span>
                         </span>

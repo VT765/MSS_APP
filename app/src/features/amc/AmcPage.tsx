@@ -94,7 +94,7 @@ function AmcCard({ a, onClick }: { a: AmcRow; onClick?: () => void }) {
         </Pill>
       </div>
       <div className="mt-3 flex items-center gap-2 text-xs text-ink-muted">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
         </div>
         PM {a.pm_done}/{a.pm_total}

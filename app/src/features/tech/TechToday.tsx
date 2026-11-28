@@ -138,7 +138,7 @@ export function UpNext({ job, status }: { job: Job; status: Job["status"] }) {
           </div>
         )}
         {job.priority === "urgent" && (
-          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-danger">
+          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-red-700">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> Urgent
           </span>
         )}
@@ -149,14 +149,14 @@ export function UpNext({ job, status }: { job: Job; status: Job["status"] }) {
       </Link>
       <div className="grid grid-cols-2 border-t border-white/15">
         {map ? (
-          <a href={map} target="_blank" rel="noreferrer" className="flex min-h-[52px] items-center justify-center gap-2 text-sm font-semibold hover:bg-white/10 active:bg-white/20">
+          <a href={map} target="_blank" rel="noreferrer" className="flex min-h-[52px] items-center justify-center gap-2 text-sm font-semibold hover:bg-surface/10 active:bg-surface/20">
             <Navigation className="h-4 w-4" aria-hidden /> Directions
           </a>
         ) : (
           <span />
         )}
         {phone ? (
-          <a href={phone} className="flex min-h-[52px] items-center justify-center gap-2 border-l border-white/15 text-sm font-semibold hover:bg-white/10 active:bg-white/20">
+          <a href={phone} className="flex min-h-[52px] items-center justify-center gap-2 border-l border-white/15 text-sm font-semibold hover:bg-surface/10 active:bg-surface/20">
             <Phone className="h-4 w-4" aria-hidden /> Call {job.bm_phone ? "BM" : "branch"}
           </a>
         ) : (

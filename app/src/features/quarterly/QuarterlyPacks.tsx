@@ -161,7 +161,7 @@ export default function QuarterlyPacks() {
               key={p.id}
               title={`${roName(p.regional_office_id)} · ${label(p.year, p.quarter)}`}
               sub={`${p.job_count} jobs · made ${fmtDateTime(p.generated_at)}`}
-              right={<Download className="h-4 w-4 text-brand" />}
+              right={<Download className="h-4 w-4 text-accent" />}
               onClick={async () => {
                 try {
                   downloadFile(await downloadBlob("company-assets", p.pdf_path), `Service-Pack-${p.year}-Q${p.quarter}.pdf`);

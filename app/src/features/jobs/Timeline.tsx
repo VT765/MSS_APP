@@ -29,8 +29,8 @@ export function Timeline({ events, people, pending = [] }: { events: JobEvent[];
       ))}
       {pending.map((p, i) => (
         <li key={i} className="mb-4 ml-4">
-          <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full border-2 border-brand bg-white" />
-          <div className="text-sm font-semibold text-brand">{p.label.split(" – ")[0]}</div>
+          <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full border-2 border-brand bg-surface" />
+          <div className="text-sm font-semibold text-accent">{p.label.split(" – ")[0]}</div>
           <div className="text-xs text-ink-muted">{fmtDateTime(p.createdAt)} · saved on phone, waiting to send</div>
         </li>
       ))}

@@ -49,8 +49,8 @@ export function PdfViewer({ blob, filename, shareText, onClose }: { blob: Blob; 
   }, [blob]);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-200" role="dialog" aria-label={filename}>
-      <div className="pt-safe flex items-center gap-2 bg-ink px-3 py-2 text-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-muted-strong" role="dialog" aria-label={filename}>
+      <div className="pt-safe flex items-center gap-2 bg-chrome px-3 py-2 text-white">
         <button onClick={onClose} className="rounded p-2" aria-label="Close">
           <X className="h-5 w-5" />
         </button>
@@ -64,7 +64,7 @@ export function PdfViewer({ blob, filename, shareText, onClose }: { blob: Blob; 
       </div>
       <div className="pb-safe flex-1 overflow-y-auto p-3">
         {loading && <Spinner label="Opening report…" />}
-        {error && <p className="rounded bg-white p-3 text-sm text-red-700">{error}</p>}
+        {error && <p className="rounded bg-surface p-3 text-sm text-danger">{error}</p>}
         <div ref={pages} className="mx-auto max-w-2xl" />
       </div>
     </div>

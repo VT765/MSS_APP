@@ -77,7 +77,7 @@ function RolePicker({ value, onChange }: { value: Role; onChange: (r: Role) => v
           onClick={() => onChange(r.value)}
           className={`flex w-full items-start gap-3 rounded border p-3 text-left ${value === r.value ? "border-brand bg-brand-tint" : "border-ink-line"}`}
         >
-          <span className={`mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${value === r.value ? "border-brand bg-brand" : "border-slate-300"}`} />
+          <span className={`mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${value === r.value ? "border-brand bg-brand" : "border-line-strong"}`} />
           <span>
             <span className="block text-sm font-semibold">{r.label}</span>
             <span className="block text-xs text-ink-muted">{r.help}</span>

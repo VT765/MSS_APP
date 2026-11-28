@@ -6,9 +6,9 @@ import { statusLabel } from "../lib/format";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-white shadow-sm hover:bg-brand-600 active:bg-brand-dark disabled:bg-brand/45 disabled:shadow-none",
-  secondary: "border border-brand/30 text-brand bg-white hover:bg-brand-tint active:bg-brand-100 disabled:opacity-50",
-  ghost: "text-brand hover:bg-brand-tint active:bg-brand-100 disabled:opacity-50",
-  danger: "border border-danger/30 text-danger bg-white hover:bg-danger-tint active:bg-red-100 disabled:opacity-50",
+  secondary: "border border-brand/30 text-accent bg-surface hover:bg-brand-tint active:bg-brand-100 disabled:opacity-50",
+  ghost: "text-accent hover:bg-brand-tint active:bg-brand-100 disabled:opacity-50",
+  danger: "border border-danger/30 text-danger bg-surface hover:bg-danger-tint active:bg-danger-tint disabled:opacity-50",
 };
 
 export function Button({
@@ -47,8 +47,8 @@ export function Spinner({ label = "Loading…" }: { label?: string }) {
 /** Grey placeholder shaped like the content that is loading */
 export function Skeleton({ className = "" }: { className?: string }) {
   return (
-    <div className={`relative overflow-hidden rounded bg-slate-200/70 ${className}`} aria-hidden>
-      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+    <div className={`relative overflow-hidden rounded bg-muted-strong ${className}`} aria-hidden>
+      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-surface/60 to-transparent" />
     </div>
   );
 }
@@ -89,7 +89,7 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
   return (
     <div
       className={`flex items-start gap-2.5 rounded border p-3 text-sm ${
-        tone === "warn" ? "border-warn/25 bg-warn-tint text-amber-900" : "border-brand-100 bg-brand-tint text-brand"
+        tone === "warn" ? "border-warn/25 bg-warn-tint text-warn" : "border-brand-100 bg-brand-tint text-accent"
       }`}
     >
       {tone === "warn" ? <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
@@ -101,7 +101,7 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
 export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      {icon && <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-brand-tint text-brand/70" aria-hidden>{icon}</div>}
+      {icon && <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-brand-tint text-accent/70" aria-hidden>{icon}</div>}
       <p className="font-semibold text-ink">{title}</p>
       {text && <p className="mt-1 max-w-xs text-sm text-ink-muted">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -111,13 +111,13 @@ export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; ti
 
 // One colour family per status, plus a dot so status never relies on colour alone
 const statusStyle: Record<JobStatus, { box: string; dot: string }> = {
-  new: { box: "border-ink/20 bg-white text-ink", dot: "bg-ink" },
-  assigned: { box: "border-brand-100 bg-brand-tint text-brand", dot: "bg-brand" },
-  reached: { box: "border-brand/30 bg-white text-brand", dot: "bg-brand animate-pulse" },
-  on_hold: { box: "border-warn/30 bg-warn-tint text-amber-900", dot: "bg-warn" },
-  resolved: { box: "border-brand/30 bg-brand-tint text-brand", dot: "bg-brand" },
+  new: { box: "border-ink/20 bg-surface text-ink", dot: "bg-ink" },
+  assigned: { box: "border-brand-100 bg-brand-tint text-accent", dot: "bg-brand" },
+  reached: { box: "border-brand/30 bg-surface text-accent", dot: "bg-brand animate-pulse" },
+  on_hold: { box: "border-warn/30 bg-warn-tint text-warn", dot: "bg-warn" },
+  resolved: { box: "border-brand/30 bg-brand-tint text-accent", dot: "bg-brand" },
   completed: { box: "border-success/25 bg-success-tint text-success", dot: "bg-success" },
-  cancelled: { box: "border-ink-line bg-slate-50 text-ink-muted line-through", dot: "bg-slate-400" },
+  cancelled: { box: "border-ink-line bg-muted text-ink-muted line-through", dot: "bg-faint" },
 };
 
 /** Status colour for the edge of a job card */
@@ -128,7 +128,7 @@ export const statusAccent: Record<JobStatus, string> = {
   on_hold: "before:bg-warn",
   resolved: "before:bg-brand",
   completed: "before:bg-success",
-  cancelled: "before:bg-slate-300",
+  cancelled: "before:bg-line-strong",
 };
 
 export function StatusBadge({ status, jobType = "complaint", overdue }: { status: JobStatus; jobType?: JobType; overdue?: boolean }) {
@@ -143,10 +143,10 @@ export function StatusBadge({ status, jobType = "complaint", overdue }: { status
 
 export function Pill({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "red" | "blue" | "amber" | "green" }) {
   const t = {
-    plain: "border-ink-line text-ink-muted bg-white",
+    plain: "border-ink-line text-ink-muted bg-surface",
     red: "border-danger/25 text-danger bg-danger-tint",
-    blue: "border-brand-100 text-brand bg-brand-tint",
-    amber: "border-warn/30 text-amber-900 bg-warn-tint",
+    blue: "border-brand-100 text-accent bg-brand-tint",
+    amber: "border-warn/30 text-warn bg-warn-tint",
     green: "border-success/25 text-success bg-success-tint",
   }[tone];
   return <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${t}`}>{children}</span>;
@@ -168,11 +168,11 @@ export function StatCard({
   tone?: "brand" | "warn" | "danger" | "success" | "ink";
 }) {
   const iconTone = {
-    brand: "bg-brand-tint text-brand",
+    brand: "bg-brand-tint text-accent",
     warn: "bg-warn-tint text-warn",
     danger: "bg-danger-tint text-danger",
     success: "bg-success-tint text-success",
-    ink: "bg-slate-100 text-ink",
+    ink: "bg-muted text-ink",
   }[tone];
   return (
     <button onClick={onClick} className="card press relative flex min-h-[92px] flex-col justify-between p-3.5 text-left hover:shadow-raised">
@@ -269,7 +269,7 @@ export function Field({ label, hint, children, required }: { label: string; hint
     <Wrap className="block">
       <span className="label">
         {label}
-        {required && <span className="text-red-600"> *</span>}
+        {required && <span className="text-danger"> *</span>}
       </span>
       {children}
       {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
@@ -302,7 +302,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       className="flex min-h-[48px] w-full items-center justify-between gap-3 text-left text-sm"
     >
       <span className="font-medium text-ink">{label}</span>
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-base ${checked ? "bg-brand" : "bg-slate-300"}`}>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-base ${checked ? "bg-brand" : "bg-line-strong"}`}>
         <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-base ${checked ? "translate-x-[22px]" : "translate-x-0.5"}`} />
       </span>
     </button>
@@ -334,20 +334,20 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
   }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-ink/50" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-black/60" onClick={onClose}>
       <div
         ref={panel}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="pb-safe flex max-h-[90dvh] w-full max-w-md animate-sheet-in flex-col rounded-t-xl bg-white shadow-raised outline-none"
+        className="pb-safe flex max-h-[90dvh] w-full max-w-md animate-sheet-in flex-col rounded-t-xl bg-surface shadow-raised outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
+        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-line-strong" aria-hidden />
         <div className="flex items-center justify-between px-4 pb-2 pt-1">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-slate-100" aria-label="Close">
+          <button onClick={onClose} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-muted" aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -390,7 +390,7 @@ export function SearchSelect<T>({
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
         <input type="search" aria-label={placeholder} className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} />
       </div>
-      <div className="mt-2 max-h-72 divide-y divide-ink-line overflow-y-auto rounded border border-ink-line bg-white" role="listbox">
+      <div className="mt-2 max-h-72 divide-y divide-ink-line overflow-y-auto rounded border border-ink-line bg-surface" role="listbox">
         {shown.length === 0 && <p className="p-3 text-sm text-ink-muted">{emptyText}</p>}
         {shown.map((i) => {
           const k = getKey(i);
@@ -402,13 +402,13 @@ export function SearchSelect<T>({
               onClick={() => onChange(k, i)}
               role="option"
               aria-selected={on}
-              className={`flex min-h-[56px] w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-fast active:bg-brand-100 ${on ? "bg-brand-tint" : "bg-white hover:bg-slate-50"}`}
+              className={`flex min-h-[56px] w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-fast active:bg-brand-100 ${on ? "bg-brand-tint" : "bg-surface hover:bg-muted"}`}
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{getLabel(i)}</div>
                 {getSub && <div className="truncate text-xs text-ink-muted">{getSub(i)}</div>}
               </div>
-              {on && <Check className="h-5 w-5 text-brand" aria-hidden />}
+              {on && <Check className="h-5 w-5 text-accent" aria-hidden />}
             </button>
           );
         })}
@@ -499,14 +499,14 @@ export function ListRow({ title, sub, right, onClick, muted }: { title: ReactNod
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className={`flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-fast enabled:hover:bg-slate-50 enabled:active:bg-brand-tint disabled:cursor-default ${muted ? "opacity-60" : ""}`}
+      className={`flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-fast enabled:hover:bg-muted enabled:active:bg-brand-tint disabled:cursor-default ${muted ? "opacity-60" : ""}`}
     >
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] font-medium text-ink">{title}</div>
         {sub && <div className="truncate text-xs text-ink-muted">{sub}</div>}
       </div>
       {right}
-      {onClick && <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />}
+      {onClick && <ChevronRight className="h-4 w-4 shrink-0 text-faint" aria-hidden />}
     </button>
   );
 }

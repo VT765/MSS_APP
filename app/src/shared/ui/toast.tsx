@@ -58,7 +58,7 @@ export function Toaster() {
   return (
     <div className="pt-safe pointer-events-none fixed inset-x-0 top-2 z-[60] mx-auto flex max-w-md flex-col items-center gap-2 px-4" aria-live="polite" role="status">
       {list.map((t) => (
-        <div key={t.id} className="flex w-full animate-toast-in items-start gap-2.5 rounded-lg bg-ink px-4 py-3 text-sm font-medium text-white shadow-raised">
+        <div key={t.id} className="flex w-full animate-toast-in items-start gap-2.5 rounded-lg bg-chrome px-4 py-3 text-sm font-medium text-white shadow-raised">
           {icons[t.tone]}
           <span>{t.text}</span>
         </div>

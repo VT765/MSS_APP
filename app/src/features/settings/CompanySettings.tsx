@@ -59,11 +59,11 @@ export default function CompanySettings() {
       <Page className="space-y-4">
         <Field label="Logo" hint="PNG or JPG, square works best. Shown at the top of reports.">
           <div className="flex items-center gap-3">
-            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded border border-ink-line bg-white">
+            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded border border-ink-line bg-surface">
               {logoUrl ? <img src={logoUrl} alt="Logo" className="h-full w-full object-contain" /> : <span className="text-xs text-ink-muted">None</span>}
             </div>
             <label className="cursor-pointer">
-              <span className="inline-flex min-h-[36px] items-center rounded border border-brand px-3 text-sm font-semibold text-brand">{logoBusy ? "Uploading…" : "Choose logo"}</span>
+              <span className="inline-flex min-h-[36px] items-center rounded border border-brand px-3 text-sm font-semibold text-accent">{logoBusy ? "Uploading…" : "Choose logo"}</span>
               <input
                 type="file"
                 accept="image/png,image/jpeg"
