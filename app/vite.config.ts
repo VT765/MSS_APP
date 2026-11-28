@@ -11,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: "Maruti Service",
         short_name: "Maruti",
-        description: "Complaints, PM visits and AMC for bank branches and ATMs",
+        description: "Service visits, PM and signed reports for bank branches and ATMs",
         theme_color: "#1E3A8A",
         background_color: "#FFFFFF",
         display: "standalone",

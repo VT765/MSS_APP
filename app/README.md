@@ -1,26 +1,33 @@
 # Maruti Service – App (React PWA)
 
-One installable web app for all three roles. The screens shown depend on who logs in:
+One installable app for every role. Login is a simple **ID + password**; the screens depend on the role.
 
 | Role | Screens |
 | --- | --- |
-| Bank user (client) | Home, Raise complaint, Complaints, PM visits, AMC, Job tracking, Service report |
-| Admin | Dashboard, Complaints (search + filters), PM visits (by month and area, bulk assign), AMC, More (users, add user) |
-| Technician | My jobs, Job detail (Start → Check in with GPS → photos + remarks → Complete), History, Profile |
+| Office / Admin | Home (counts, needs attention, today by technician) · Jobs (search, filters, Excel export) · New complaint · PM planner (pick visits by area → assign technician + day) · AMC (add, edit, renew) · More |
+| Admin only (in More) | Users & roles · Report dropdowns · Company details + logo · Activity log · Branch import |
+| Technician | Today · Job (Reached → On hold / Resolved → report) · Report form → BM signs on phone → PDF → Share on WhatsApp · History · Profile (sync status) |
 
-Stack: React 18 + Vite + TypeScript + Tailwind, Supabase JS, vite-plugin-pwa.
+Stack: React 18 + Vite + TypeScript + Tailwind, TanStack Query, Supabase JS, pdf-lib, vite-plugin-pwa.
+
+## Works offline (technicians)
+
+- Lists and job details are cached on the phone (IndexedDB) and open without signal.
+- Every technician action (Reached, On hold, Resolved, photos, the signed report) is saved to an
+  **outbox** on the phone first and sent when signal returns. Each action has its own ID, so retries
+  never create duplicates.
+- The report PDF is made on the phone, so it can be shared on WhatsApp even with no signal.
 
 ## Run
 
 ```bash
 cd app
-cp .env.example .env.local   # then fill in the Supabase URL and anon key
+cp .env.example .env.local   # fill in the Supabase URL and publishable key
 npm install
 npm run dev                  # http://localhost:5173
 ```
 
-To test on a phone on the same Wi-Fi: `npm run dev -- --host`, then open the shown network address.
-(GPS and camera need HTTPS on phones, so full testing is easiest after deploying.)
+GPS and camera need HTTPS on phones, so full phone testing is easiest after deploying.
 
 ## Deploy
 
@@ -28,24 +35,26 @@ To test on a phone on the same Wi-Fi: `npm run dev -- --host`, then open the sho
 npm run build                # output in dist/
 ```
 
-Host `dist/` on Vercel or Netlify (set the same `VITE_` variables there), with all routes
-falling back to `index.html`. Users open the link once and choose **Install** (Android) or
+Host `dist/` on Vercel, Netlify or Cloudflare Pages (set the same `VITE_` variables there), with all
+routes falling back to `index.html`. Users open the link once and choose **Install** (Android) or
 **Share → Add to Home Screen** (iPhone).
 
 ## Folder guide
 
 ```
 src/
-  lib/          supabase client, auth, types, formatting, GPS + photo upload
-  components/   app shell + bottom nav, job card, timeline, photos, assign sheet, UI parts
-  pages/        Login, JobDetail (all roles), ServiceReport
-    client/     bank user screens
-    admin/      admin screens
-    tech/       technician screens
+  app/          App (routes per role), providers (cache, auth, sync)
+  shared/
+    lib/        supabase client, auth, data hooks, types, formatting, device helpers
+    offline/    outbox (offline queue)
+    pdf/        service report PDF builder
+    ui/         app shell, bottom sheets, form parts
+  features/
+    auth/ jobs/ office/ tech/ reports/ amc/ masters/ users/ settings/ quarterly/
 ```
 
-## Not in this first version
+## Later
 
-- Offline queue for technicians (actions need internet for now)
-- Push notifications (live updates work while the app is open)
-- Adding branches / AMC contracts from the app (use the Supabase dashboard or CSV import)
+- Push notifications when a job is assigned (live updates already work while the app is open)
+- Bank stamp on reports, if the bank approves it in writing
+- Billing / invoices, parts stock

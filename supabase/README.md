@@ -1,101 +1,70 @@
-# Maruti Service – Backend (Supabase)
+# Maruti Service – backend (Supabase)
 
-Lean MVP backend: banks, branches/ATMs, AMC contracts, complaints and PM visits,
-with a status timeline, photos, and security rules for the three roles.
+## What's in here
 
-## What's here
+```
+migrations/
+  20261128000001_core.sql      tables (multi-company ready), types, indexes
+  20261128000002_logic.sql     triggers, PM scheduling, job workflow functions, views
+  20261128000003_security.sql  access rules per role, storage buckets, live updates
+seed.sql                       the company, SBI + BOB, report dropdown lists
+functions/admin-users/         create users, change roles, reset passwords, switch off logins
+one-off/                       SQL already run (or to run once) on the live project
+tests/                         backend tests (run locally, never on the live project)
+```
 
-| File | What it does |
+## Roles
+
+| Role | Can do |
 | --- | --- |
-| `migrations/20261127000001_tables.sql` | Tables: banks, sites, profiles, amc_contracts, jobs, job_events, job_photos, push_subscriptions |
-| `migrations/20261127000002_workflow.sql` | Job numbers, PM visit scheduling, the job workflow functions, dashboard counts, views |
-| `migrations/20261127000003_security.sql` | Row Level Security for each role, private `job-photos` storage bucket, realtime |
-| `functions/admin-create-user/` | Edge Function: admin creates logins for technicians and bank users |
-| `seed.sql` | Sample banks, 5 sample Kutch sites and AMCs (demo only) |
-| `tests/` + `../scripts/test-db.sh` | Runs everything on a throwaway local Postgres and checks every role's permissions |
+| **admin** | Everything: banks, branches, AMC, users and roles, report dropdowns, company details, activity log |
+| **office** | Daily work: register complaints, assign / plan jobs, cancel / reopen, reports, quarterly packs. Reads settings. |
+| **technician** | Only their assigned jobs: Reached → On hold / Resolved → report + BM signature |
 
-## Data model
+Rules live in the database (row-level security + functions), not just the app.
 
-```
-banks ─┬─ sites (branch / ATM) ─┬─ amc_contracts ──► auto-creates PM visits
-       │                        ├─ jobs (complaint | pm_visit) ─┬─ job_events (timeline)
-       │                        │                               └─ job_photos (files in Storage)
-       │                        └─ profiles (client users belong to one site)
-profiles: admin | technician | client
-```
+## Job flow
+
+`new → assigned → reached → (on_hold ⇄ reached) → resolved → completed` (report signed), or `cancelled`.
+Completed / cancelled jobs can be reopened by the office; a corrected report becomes version 2 and the
+signed original is kept. Signed reports can never be edited or deleted.
 
 Job numbers: complaints `MSS-SBI-26-00001`, PM visits `PM-SBI-26-00001` (per bank, per year).
+Adding an AMC contract creates its PM visits automatically, spread evenly over the contract period.
 
-## Job workflow
+## Live project status (jhrqhyacoyqsbsojizlt)
 
-Status: `new → assigned → on_the_way → on_site → resolved` (or `cancelled`).
-The app changes status **only** through these functions (`supabase.rpc(...)`):
+Done on 2026-11-28: old v0 schema removed, v1 core + logic + security applied, seed loaded.
 
-| Function | Who | What |
-| --- | --- | --- |
-| `raise_complaint(p_equipment, p_problem, p_contact_phone?, p_site_id?)` | client, admin | New complaint. Clients always raise for their own site. |
-| `assign_job(p_job_id, p_technician_id)` | admin | Assign or re-assign a technician |
-| `start_job(p_job_id)` | assigned technician | "On the way" |
-| `check_in(p_job_id, p_lat, p_lng, p_at?)` | assigned technician | GPS check-in; stores distance from the site's saved location |
-| `resolve_job(p_job_id, p_remarks?, p_at?)` | technician (after check-in), admin | Close the job |
-| `cancel_job(p_job_id, p_reason)` | admin | Cancel (e.g. duplicate) |
-| `generate_pm_visits(p_contract_id)` | admin | Schedule PM visits (runs automatically when an AMC is added) |
-| `dashboard_counts()` | admin | Numbers for the admin home screen |
+Still to do (needs you – the Supabase connector's migration and deploy tools are switched off):
 
-`p_at` lets the technician app send the real time of an action that was saved offline.
-
-Read data with normal queries: `job_list` (jobs + site, bank, technician name/phone),
-`amc_overview` (days left, PM done/total), `job_events`, `job_photos`.
-Photos go to Storage bucket `job-photos` at `<job_id>/<file>.jpg`, then a row in `job_photos`.
-
-## Who can see what (enforced by the database)
-
-| | Admin | Technician | Client (bank user) |
-| --- | --- | --- | --- |
-| Sites | all | all (for navigation) | own site only |
-| Jobs, timeline, photos | all | only jobs assigned to them | only their site's jobs |
-| AMC | all | – | own site |
-| Technician name/phone | yes | yes | yes |
-| Change status | via functions | own jobs, in order | raise complaints only |
-
-A person who signs up on their own gets **no profile and sees nothing**. Only the admin
-(through `admin-create-user`) can create working logins.
-
-## Test locally (no Supabase account needed)
-
-```bash
-./scripts/test-db.sh
-```
-
-Needs PostgreSQL 15+ (`brew install postgresql@16`). Ends with `All backend tests passed.`
-
-## Set up the real Supabase project
-
-1. Create a project at supabase.com. Region: **Mumbai (ap-south-1)**.
-2. **Authentication → Sign In / Providers**: keep Email enabled, **turn off "Allow new users to sign up"**.
-3. Install the CLI and push the database:
+1. **SQL Editor → New query →** paste all of `one-off/2026-11-28_RUN_THIS.sql` → **Run**
+   (multi-machine reports + locks internal functions).
+2. **Deploy the user function** (terminal, in the MARUTI folder):
    ```bash
    npx supabase login
-   npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
-   npx supabase functions deploy admin-create-user
+   npx supabase functions deploy admin-users --project-ref jhrqhyacoyqsbsojizlt
    ```
-   (Or paste the three migration files, in order, into the SQL Editor.)
-4. Optional demo data: run `seed.sql` in the SQL Editor.
+3. **Create the first admin**
+   - Authentication → Users → **Add user → Create new user**
+     - Email: `<your-login-id>@maruti.local` (e.g. `owner@maruti.local`) – nothing is emailed
+     - Your own password, tick **Auto Confirm User**
+   - SQL Editor:
+     ```sql
+     insert into public.profiles (id, company_id, username, full_name, role)
+     select id, '00000000-0000-4000-8000-000000000001', 'owner', 'Your Name', 'admin'
+     from auth.users where email = 'owner@maruti.local';
+     ```
+   - Log in to the app with ID `owner`. Add everyone else from **More → Users & roles**.
+4. Authentication → Sign In / Providers → turn **off** "Allow new users to sign up".
 
-### Create the first admin
+## Fresh setup (new project)
 
-1. **Authentication → Users → Add user**: enter the owner's email and a password.
-2. In the SQL Editor (replace the email and name):
-   ```sql
-   insert into public.profiles (id, full_name, email, role)
-   select id, 'Owner Name', email, 'admin' from auth.users where email = 'owner@example.com';
-   ```
+Run the three migrations in order, then `seed.sql`, deploy the function, then step 3 above.
 
-Every other user is then created from the app by the admin, via `admin-create-user`.
+## Tests
 
-## Notes for later migrations
-
-- New functions in `public` are executable by signed-out visitors by default on Supabase:
-  add `revoke execute on function ... from public, anon;` for each new one.
-- Every new table needs `enable row level security` and its policies.
+```bash
+brew install postgresql@16   # once
+bash scripts/test-db.sh      # runs migrations + seed + ~70 checks on a throwaway local database
+```

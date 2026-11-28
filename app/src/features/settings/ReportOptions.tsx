@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { qk, useReportOptions } from "../../shared/lib/data";
+import { EQUIPMENT, equipmentLabel } from "../../shared/lib/format";
+import { errorText, must, supabase } from "../../shared/lib/supabase";
+import type { EquipmentType, OptionCategory, ReportOption } from "../../shared/lib/types";
+import { Page, TopBar } from "../../shared/ui/AppShell";
+import { Button, Chips, ErrorBox, Field, Input, ListRow, Pill, Select, Sheet, Spinner, Toggle } from "../../shared/ui/ui";
+
+const CATS: { value: OptionCategory; label: string }[] = [
+  { value: "fault", label: "Faults" },
+  { value: "work_done", label: "Work done" },
+  { value: "part", label: "Parts" },
+  { value: "make", label: "Makes" },
+  { value: "condition", label: "Condition" },
+  { value: "hold_reason", label: "Hold reasons" },
+  { value: "cancel_reason", label: "Cancel reasons" },
+];
+
+export default function ReportOptionsPage() {
+  const qc = useQueryClient();
+  const { data, isLoading } = useReportOptions();
+  const [cat, setCat] = useState<OptionCategory>("fault");
+  const [eq, setEq] = useState<EquipmentType | "all">("all");
+  const [edit, setEdit] = useState<Partial<ReportOption> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const perEquipment = !["hold_reason", "cancel_reason", "condition"].includes(cat);
+
+  const rows = (data ?? []).filter((o) => o.category === cat && (!perEquipment || eq === "all" || o.equipment_type === eq || !o.equipment_type));
+
+  async function save() {
+    if (!edit?.label?.trim()) return setErr("Enter the text.");
+    setBusy(true);
+    setErr(null);
+    try {
+      const row = {
+        category: cat,
+        label: edit.label.trim(),
+        equipment_type: perEquipment ? edit.equipment_type ?? null : null,
+        sort_order: edit.sort_order ?? 100,
+        is_active: edit.is_active ?? true,
+      };
+      if (edit.id) await must(supabase.from("report_options").update(row).eq("id", edit.id));
+      else await must(supabase.from("report_options").insert(row));
+      await qc.invalidateQueries({ queryKey: qk.options });
+      setEdit(null);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <TopBar back="/o/more" title="Report dropdowns" subtitle="Choices technicians tap in the report" right={<Button small variant="ghost" onClick={() => { setErr(null); setEdit({ equipment_type: eq === "all" ? null : eq, is_active: true, sort_order: 100 }); }}><Plus className="h-4 w-4" /> Add</Button>} />
+      <Page className="space-y-3">
+        <Chips options={CATS} value={cat} onChange={setCat} />
+        {perEquipment && <Chips options={[{ value: "all" as const, label: "All" }, ...EQUIPMENT.map((e) => ({ value: e.value, label: e.label }))]} value={eq} onChange={setEq} />}
+        {isLoading && <Spinner />}
+        <div className="card divide-y divide-ink-line">
+          {rows.length === 0 && <p className="p-3 text-sm text-ink-muted">No choices yet.</p>}
+          {rows.map((o) => (
+            <ListRow
+              key={o.id}
+              muted={!o.is_active}
+              title={o.label}
+              right={perEquipment ? <Pill tone={o.equipment_type ? "blue" : "plain"}>{o.equipment_type ? equipmentLabel(o.equipment_type) : "Any"}</Pill> : undefined}
+              onClick={() => { setErr(null); setEdit(o); }}
+            />
+          ))}
+        </div>
+      </Page>
+      <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Edit choice" : "Add choice"} footer={<Button full loading={busy} onClick={save}>Save</Button>}>
+        {edit && (
+          <>
+            <Field label="Text">
+              <Input value={edit.label ?? ""} onChange={(e) => setEdit({ ...edit, label: e.target.value })} />
+            </Field>
+            {perEquipment && (
+              <Field label="Show for">
+                <Select value={edit.equipment_type ?? ""} onChange={(e) => setEdit({ ...edit, equipment_type: (e.target.value || null) as EquipmentType | null })}>
+                  <option value="">Any equipment</option>
+                  {EQUIPMENT.map((x) => (
+                    <option key={x.value} value={x.value}>{x.label}</option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            <Field label="Order" hint="Smaller numbers show first">
+              <Input type="number" value={edit.sort_order ?? 100} onChange={(e) => setEdit({ ...edit, sort_order: Number(e.target.value) || 100 })} />
+            </Field>
+            {edit.id && <Toggle checked={edit.is_active ?? true} onChange={(v) => setEdit({ ...edit, is_active: v })} label="Show this choice" />}
+            {err && <ErrorBox message={err} />}
+          </>
+        )}
+      </Sheet>
+    </>
+  );
+}
