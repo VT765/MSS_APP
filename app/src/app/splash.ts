@@ -1,6 +1,6 @@
 // Removes the splash from index.html once the app is ready,
 // but not before the intro animation has had time to play.
-const MIN_MS = 2000;
+const MIN_MS = 1100;
 let done = false;
 
 export function hideSplash() {
@@ -12,6 +12,6 @@ export function hideSplash() {
   const wait = reduced ? 0 : Math.max(0, MIN_MS - performance.now());
   setTimeout(() => {
     el.classList.add("hide");
-    setTimeout(() => el.remove(), 500);
+    setTimeout(() => el.remove(), 350);
   }, wait);
 }
