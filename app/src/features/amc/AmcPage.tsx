@@ -8,7 +8,8 @@ import { EQUIPMENT, addDays, fmtDate } from "../../shared/lib/format";
 import { errorText, must, supabase } from "../../shared/lib/supabase";
 import type { AmcRow, EquipmentType } from "../../shared/lib/types";
 import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, Chips, EmptyState, ErrorBox, Field, Input, MultiChips, Notice, Pill, SearchSelect, Sheet, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
+import { BranchPicker } from "../masters/BranchPicker";
+import { Button, Chips, EmptyState, ErrorBox, Field, Input, MultiChips, Notice, Pill, Sheet, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
 
 type F = "active" | "expiring" | "expired" | "all";
 
@@ -148,7 +149,7 @@ export function AmcForm() {
     !!existing && (existing.start_date !== f.start_date || existing.end_date !== f.end_date || existing.pm_visits !== f.pm_visits || existing.is_cancelled !== f.is_cancelled);
 
   async function save() {
-    if (!f.site_id) return setErr("Choose the branch.");
+    if (!f.site_id) return setErr("Tap a branch in the list to select it.");
     if (!f.start_date || !f.end_date) return setErr("Enter start and end dates.");
     if (f.end_date < f.start_date) return setErr("End date must be after the start date.");
     setBusy(true);
@@ -193,21 +194,7 @@ export function AmcForm() {
       <Page className="space-y-4">
         {existing?.renewed_from && <Notice>This contract is a renewal.</Notice>}
         <Field label="Branch / ATM" required>
-          {site && !isNew ? (
-            <div className="card p-3 font-semibold">
-              {bankCode(site.bank_id)} · {site.name}
-            </div>
-          ) : (
-            <SearchSelect
-              items={(sites ?? []).filter((s) => s.is_active)}
-              value={f.site_id || null}
-              onChange={(k) => setF({ ...f, site_id: k })}
-              getKey={(s) => s.id}
-              getLabel={(s) => `${bankCode(s.bank_id)} · ${s.name}`}
-              getSub={(s) => [s.branch_code, s.area].filter(Boolean).join(" · ")}
-              placeholder="Search branch"
-            />
-          )}
+          <BranchPicker value={f.site_id || null} locked={!isNew} onChange={(s) => setF({ ...f, site_id: s?.id ?? "" })} />
         </Field>
         <Field label="Contract / PO number">
           <Input value={f.contract_ref} onChange={(e) => setF({ ...f, contract_ref: e.target.value })} />

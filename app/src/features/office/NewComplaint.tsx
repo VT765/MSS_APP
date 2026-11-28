@@ -1,18 +1,17 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { useBanks, useReportOptions, useSites, useTechnicians, invalidateJobData } from "../../shared/lib/data";
-import { EQUIPMENT, SOURCES, siteTypeLabel, todayIST } from "../../shared/lib/format";
+import { useReportOptions, useTechnicians, invalidateJobData } from "../../shared/lib/data";
+import { EQUIPMENT, SOURCES, todayIST } from "../../shared/lib/format";
 import { errorText, must, supabase } from "../../shared/lib/supabase";
 import type { EquipmentType, Job, JobSource, Site } from "../../shared/lib/types";
 import { Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, Chips, ErrorBox, Field, Input, Notice, SearchSelect, SectionTitle, Textarea, Toggle } from "../../shared/ui/ui";
+import { BranchPicker } from "../masters/BranchPicker";
+import { Button, Chips, ErrorBox, Field, Input, Notice, SectionTitle, Textarea, Toggle } from "../../shared/ui/ui";
 
 export default function NewComplaint() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { data: sites } = useSites();
-  const { data: banks } = useBanks();
   const { data: techs } = useTechnicians();
   const { data: options } = useReportOptions();
 
@@ -28,12 +27,10 @@ export default function NewComplaint() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const bankCode = (id: string) => banks?.find((b) => b.id === id)?.code ?? "";
-  const activeSites = useMemo(() => (sites ?? []).filter((s) => s.is_active), [sites]);
   const quick = (options ?? []).filter((o) => o.is_active && o.category === "fault" && o.equipment_type === equipment).map((o) => o.label);
 
   async function submit() {
-    if (!site) return setErr("Choose the branch.");
+    if (!site) return setErr("Tap a branch in the list to select it.");
     if (!problem.trim()) return setErr("Describe the problem.");
     setBusy(true);
     setErr(null);
@@ -64,36 +61,14 @@ export default function NewComplaint() {
       <TopBar back title="New complaint" subtitle="Taken on call / WhatsApp" />
       <Page className="space-y-4">
         <Field label="Branch / ATM" required>
-          {site ? (
-            <div className="card flex items-center justify-between p-3">
-              <div className="min-w-0">
-                <div className="truncate font-semibold">
-                  {bankCode(site.bank_id)} · {site.name}
-                </div>
-                <div className="truncate text-xs text-ink-muted">
-                  {[siteTypeLabel(site.site_type), site.branch_code && `Code ${site.branch_code}`, site.area].filter(Boolean).join(" · ")}
-                </div>
-              </div>
-              <Button small variant="ghost" onClick={() => setSite(null)}>
-                Change
-              </Button>
-            </div>
-          ) : (
-            <SearchSelect
-              items={activeSites}
-              value={null}
-              onChange={(_, s) => {
-                setSite(s);
-                if (!callerName && s.bm_name) setCallerName(s.bm_name);
-                if (!callerPhone && s.bm_phone) setCallerPhone(s.bm_phone);
-              }}
-              getKey={(s) => s.id}
-              getLabel={(s) => `${bankCode(s.bank_id)} · ${s.name}`}
-              getSub={(s) => [s.branch_code && `Code ${s.branch_code}`, s.area, s.city].filter(Boolean).join(" · ")}
-              placeholder="Type branch name, code or area"
-              emptyText="No branch found. Add branches in More → Branches."
-            />
-          )}
+          <BranchPicker
+            value={site?.id ?? null}
+            onChange={(s) => {
+              setSite(s);
+              if (s && !callerName && s.bm_name) setCallerName(s.bm_name);
+              if (s && !callerPhone && s.bm_phone) setCallerPhone(s.bm_phone);
+            }}
+          />
         </Field>
 
         <Field label="Equipment" required>

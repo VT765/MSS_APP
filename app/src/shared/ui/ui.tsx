@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { isValidElement, useEffect, useMemo, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { AlertCircle, Check, ChevronDown, Loader2, Search, X } from "lucide-react";
 import type { JobStatus, JobType } from "../lib/types";
 import { statusLabel } from "../lib/format";
@@ -188,15 +188,22 @@ export function InfoRow({ label, children }: { label: string; children: ReactNod
 }
 
 export function Field({ label, hint, children, required }: { label: string; hint?: string; children: ReactNode; required?: boolean }) {
+  // Wrap in <label> only around a single text field. Lists of buttons (branch search,
+  // chips, role picker) must not sit inside a <label>: on phones a tap there can go
+  // to the label's first control instead of the button you touched.
+  const single =
+    isValidElement(children) &&
+    (children.type === Input || children.type === Textarea || children.type === Select || children.type === "input" || children.type === "textarea" || children.type === "select");
+  const Wrap = single ? "label" : "div";
   return (
-    <label className="block">
+    <Wrap className="block">
       <span className="label">
         {label}
         {required && <span className="text-red-600"> *</span>}
       </span>
       {children}
       {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
-    </label>
+    </Wrap>
   );
 }
 
@@ -297,6 +304,7 @@ export function SearchSelect<T>({
           const on = k === value;
           return (
             <button
+              type="button"
               key={k}
               onClick={() => onChange(k, i)}
               className={`flex w-full items-center gap-2 px-3 py-2.5 text-left ${on ? "bg-brand-tint" : "bg-white"}`}
