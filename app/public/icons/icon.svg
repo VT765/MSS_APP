@@ -1,4 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#1E3A8A"/>
-  <path d="M136 368V144h44l76 112 76-112h44v224h-48V228l-72 104-72-104v140z" fill="#FFFFFF"/>
+  <rect width="512" height="512" rx="112" fill="#1E3A8A"/>
+  <g transform="translate(256 257) scale(0.72) translate(-256 -257)">
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-width="104">
+      <line x1="138" y1="168" x2="256" y2="252" />
+      <line x1="376" y1="168" x2="376" y2="346" />
+    </g>
+    <circle cx="138" cy="346" r="52" fill="#FFFFFF" />
+  </g>
 </svg>
