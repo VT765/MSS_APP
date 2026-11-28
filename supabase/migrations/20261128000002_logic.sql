@@ -561,7 +561,7 @@ begin
     raise exception 'Mark the job as reached before making the report (status: %)', j.status;
   end if;
   if coalesce(trim(p_report->>'bm_name'), '') = '' then
-    raise exception 'Branch Manager name is required';
+    raise exception 'Name of the person signing is required';
   end if;
   if p_signature_path is null or p_signature_path not like j.company_id || '/' || j.id || '/%' then
     raise exception 'Signature file is missing';
@@ -599,7 +599,7 @@ begin
     (p_report->>'result')::public.report_result,
     nullif(trim(p_report->>'remarks'), ''),
     coalesce(j.technician_id, auth.uid()),
-    trim(p_report->>'bm_name'), coalesce(nullif(trim(p_report->>'bm_designation'), ''), 'Branch Manager'),
+    trim(p_report->>'bm_name'), nullif(trim(p_report->>'bm_designation'), ''),
     p_signature_path, v_at, v_lat, v_lng,
     public.distance_m(v_lat, v_lng, s.lat, s.lng), p_client_ref
   from public.sites s where s.id = j.site_id
@@ -614,7 +614,7 @@ begin
     update public.jobs set status = 'resolved', resolved_at = v_at where id = j.id returning * into j;
   end if;
   perform public._event(j, 'completed', 'completed',
-    format('Report signed by %s (%s)', r.bm_name, r.bm_designation)
+    format('Report signed by %s', r.bm_name) || coalesce(' (' || r.bm_designation || ')', '')
       || case when r.version > 1 then format(' – corrected version %s', r.version) else '' end,
     v_at, v_lat, v_lng);
   update public.jobs set status = 'completed', completed_at = v_at where id = j.id;

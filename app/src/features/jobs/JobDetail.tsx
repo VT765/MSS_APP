@@ -5,7 +5,8 @@ import { useMe } from "../../shared/lib/auth";
 import { useAttachments, useJob, useJobEvents, useJobReports, usePeople, useReportOptions, useTechnicians } from "../../shared/lib/data";
 import { EQUIPMENT, SOURCES, equipmentLabel, fmtDate, fmtDateTime, isPmOverdue, mapsLink, resultLabel, sourceLabel, telLink, todayIST } from "../../shared/lib/format";
 import { errorText, supabase } from "../../shared/lib/supabase";
-import { openBlob, shareFile } from "../../shared/lib/device";
+import { shareFile } from "../../shared/lib/device";
+import { PdfViewer } from "../../shared/ui/PdfViewer";
 import type { Job } from "../../shared/lib/types";
 import { usePendingFor } from "../../shared/offline/outbox";
 import { Page, TopBar } from "../../shared/ui/AppShell";
@@ -435,13 +436,14 @@ function EditJobSheet({ open, onClose, job }: { open: boolean; onClose: () => vo
 function ReportRow({ job, version, pdfPath, label, sub, latest }: { job: Job; version: number; pdfPath: string | null; label: string; sub: string; latest: boolean }) {
   const [busy, setBusy] = useState<"open" | "share" | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<Blob | null>(null);
   const go = async (mode: "open" | "share") => {
     setBusy(mode);
     setErr(null);
     try {
       const blob = await getReportPdf(job.id, version, pdfPath);
       if (!blob) throw new Error("The PDF is still on the technician's phone and will appear when it syncs.");
-      if (mode === "open") openBlob(blob);
+      if (mode === "open") setViewing(blob);
       else await shareFile(blob, reportFileName(job, version), `Service report ${job.job_number} – ${job.bank_code} ${job.site_name}`);
     } catch (e) {
       setErr(errorText(e));
@@ -469,6 +471,14 @@ function ReportRow({ job, version, pdfPath, label, sub, latest }: { job: Job; ve
         </Button>
       </div>
       {err && <div className="mt-2"><ErrorBox message={err} /></div>}
+      {viewing && (
+        <PdfViewer
+          blob={viewing}
+          filename={reportFileName(job, version)}
+          shareText={`Service report ${job.job_number} – ${job.bank_code} ${job.site_name}`}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </div>
   );
 }

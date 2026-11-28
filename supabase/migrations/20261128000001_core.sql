@@ -245,7 +245,7 @@ create table public.job_reports (
   remarks            text,
   technician_id      uuid not null references public.profiles (id),
   bm_name            text not null,
-  bm_designation     text not null default 'Branch Manager',
+  bm_designation     text,                 -- optional: Branch Manager, Deputy Branch Manager …
   signature_path     text not null,
   signed_at          timestamptz not null,
   signed_lat         double precision,

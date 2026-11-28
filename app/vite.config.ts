@@ -13,7 +13,7 @@ export default defineConfig({
         short_name: "Maruti",
         description: "Service visits, PM and signed reports for bank branches and ATMs",
         theme_color: "#1E3A8A",
-        background_color: "#FFFFFF",
+        background_color: "#1E3A8A",
         display: "standalone",
         orientation: "portrait",
         start_url: "/",
@@ -25,6 +25,9 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "/index.html",
+        // include the PDF viewer's worker (.mjs) so reports open offline too
+        globPatterns: ["**/*.{js,mjs,css,html,svg,png,webmanifest}"],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Never cache Supabase API calls; data must always be live
         runtimeCaching: [],
       },

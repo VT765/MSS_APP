@@ -77,12 +77,6 @@ export function downloadFile(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export function openBlob(blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  window.open(url, "_blank");
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
 /** Simple CSV parser (handles quotes and commas inside quotes) */
 export function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = [];

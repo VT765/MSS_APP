@@ -13,8 +13,73 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Maruti Service</title>
+    <style>
+      /* Splash: shown instantly while the app starts, removed by src/app/splash.ts */
+      #splash {
+        position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; overflow: hidden;
+        background: radial-gradient(120% 80% at 50% 38%, #2747A8 0%, #1E3A8A 45%, #142A66 100%);
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff;
+        transition: opacity .45s ease, transform .45s ease;
+      }
+      #splash.hide { opacity: 0; transform: scale(1.04); pointer-events: none; }
+      .sp-stage { position: relative; width: 168px; height: 168px; }
+      .sp-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); opacity: 0;
+        animation: sp-pulse 2.2s ease-out .9s infinite; }
+      .sp-ring.two { animation-delay: 1.6s; }
+      .sp-air { position: absolute; inset: -18px; animation: sp-spin 3.2s cubic-bezier(.5,0,.3,1) .5s infinite; opacity: 0;
+        animation-fill-mode: both; }
+      .sp-air path { fill: none; stroke: rgba(255,255,255,.55); stroke-width: 3; stroke-linecap: round; }
+      .sp-tile { position: absolute; inset: 34px; border-radius: 26px; background: #fff;
+        box-shadow: 0 18px 40px rgba(8,18,52,.45); transform: scale(.4); opacity: 0;
+        animation: sp-pop .7s cubic-bezier(.2,1.4,.4,1) .1s forwards; display: grid; place-items: center; }
+      .sp-tile svg { width: 64px; height: 64px; }
+      .sp-m { fill: transparent; stroke: #1E3A8A; stroke-width: 10; stroke-linejoin: round;
+        stroke-dasharray: 1500; stroke-dashoffset: 1500; animation: sp-draw 1s ease .45s forwards, sp-fill .35s ease 1.25s forwards; }
+      .sp-bolt { position: absolute; right: 22px; top: 18px; width: 30px; height: 30px; opacity: 0;
+        animation: sp-bolt .5s ease 1.35s forwards; }
+      .sp-name { margin-top: 26px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; opacity: 0; transform: translateY(10px);
+        animation: sp-up .6s ease .9s forwards; }
+      .sp-tag { margin-top: 6px; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.7);
+        opacity: 0; transform: translateY(10px); animation: sp-up .6s ease 1.05s forwards; }
+      .sp-bar { position: absolute; bottom: calc(48px + env(safe-area-inset-bottom)); width: 120px; height: 3px; border-radius: 3px;
+        background: rgba(255,255,255,.18); overflow: hidden; opacity: 0; animation: sp-up .4s ease 1.2s forwards; }
+      .sp-bar::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 3px; background: #fff;
+        animation: sp-load 1.1s ease-in-out infinite; }
+      @keyframes sp-pop { to { transform: scale(1); opacity: 1; } }
+      @keyframes sp-draw { to { stroke-dashoffset: 0; } }
+      @keyframes sp-fill { to { fill: #1E3A8A; } }
+      @keyframes sp-bolt { 0% { opacity: 0; transform: scale(.3) rotate(-20deg); } 60% { opacity: 1; transform: scale(1.2) rotate(6deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+      @keyframes sp-up { to { opacity: 1; transform: translateY(0); } }
+      @keyframes sp-spin { 0% { opacity: 0; transform: rotate(-120deg); } 25% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: rotate(240deg); } }
+      @keyframes sp-pulse { 0% { opacity: .7; transform: scale(.75); } 100% { opacity: 0; transform: scale(1.5); } }
+      @keyframes sp-load { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash *, #splash *::after { animation: none !important; opacity: 1 !important; transform: none !important; }
+        .sp-m { stroke-dashoffset: 0; fill: #1E3A8A; } .sp-ring, .sp-air { display: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Maruti Service is starting">
+      <div class="sp-stage" aria-hidden="true">
+        <div class="sp-ring"></div>
+        <div class="sp-ring two"></div>
+        <svg class="sp-air" viewBox="0 0 204 204">
+          <!-- cool-air swirls (AC) -->
+          <path d="M30 102a72 72 0 0 1 72-72" />
+          <path d="M174 102a72 72 0 0 1-72 72" />
+        </svg>
+        <div class="sp-tile">
+          <svg viewBox="0 0 512 512"><path class="sp-m" d="M136 368V144h44l76 112 76-112h44v224h-48V228l-72 104-72-104v140z" /></svg>
+        </div>
+        <!-- power (UPS / inverter) -->
+        <svg class="sp-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="#FBBF24" stroke="#1E3A8A" stroke-width="1.2" stroke-linejoin="round" /></svg>
+      </div>
+      <div class="sp-name">Maruti Service</div>
+      <div class="sp-tag">Sales &amp; Service · Kutch</div>
+      <div class="sp-bar"></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

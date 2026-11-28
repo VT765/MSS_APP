@@ -175,6 +175,8 @@ export interface JobEvent {
 
 export interface ReportItem {
   equipment_type: EquipmentType;
+  unit_no?: number; // AC 1, AC 2 … within the same equipment type
+  readings?: Record<string, string>; // equipment-specific readings (see equipmentSpec.ts)
   make?: string;
   model?: string;
   capacity?: string;
@@ -201,7 +203,7 @@ export interface JobReport {
   remarks: string | null;
   technician_id: string;
   bm_name: string;
-  bm_designation: string;
+  bm_designation: string | null;
   signature_path: string;
   signed_at: string;
   signed_lat: number | null;

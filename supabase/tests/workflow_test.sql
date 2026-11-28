@@ -170,6 +170,8 @@ select items, faults, work_done, equipment_type from public.submit_report(:'pm1'
 select t.check(jsonb_array_length(:'items'::jsonb) = 2, 'PM report holds 2 machines');
 select t.check(:'equipment_type' = 'ac' and :'work_done'::text[] @> array['Filter cleaned','Load tested'], 'summary columns filled from all machines');
 select t.check(array_length(:'faults'::text[], 1) = 1, 'repeated faults listed once');
+select t.check((select bm_designation from public.job_reports where job_id = :'pm1') is null, 'designation is optional');
+select t.check((select note from public.job_events where job_id = :'pm1' and event = 'completed') = 'Report signed by R. Patel', 'history reads well without a designation');
 
 -- ---------- Admin ----------
 select t.login(:'admin');

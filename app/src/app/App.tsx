@@ -1,4 +1,5 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
+import { hideSplash } from "./splash";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { BriefcaseBusiness, CalendarCheck, ClipboardList, FileSignature, History, Home, Menu, User } from "lucide-react";
 import { useAuth } from "../shared/lib/auth";
@@ -42,8 +43,11 @@ const TECH_NAV: NavItem[] = [
 export default function App() {
   const { session, profile, loading } = useAuth();
   useLiveJobs(!!profile);
+  useEffect(() => {
+    if (!loading) hideSplash();
+  }, [loading]);
 
-  if (loading) return <Spinner label="Starting…" />;
+  if (loading) return null; // the splash screen is showing
   if (!session) return <Login />;
   if (!profile || !profile.is_active) return <NoAccess />;
 

@@ -1,22 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { CheckCircle2, FileText, Plus, Share2, Trash2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, Copy, FileText, Minus, Plus, Share2, Trash2 } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { useCompany, useEquipment, useJob, useJobReports, useReportOptions } from "../../shared/lib/data";
 import { EQUIPMENT, RESULTS, equipmentLabel } from "../../shared/lib/format";
 import { downloadBlob, errorText } from "../../shared/lib/supabase";
-import { getPosition, newId, openBlob, sha256Hex, shareFile } from "../../shared/lib/device";
+import { getPosition, newId, sha256Hex, shareFile } from "../../shared/lib/device";
+import { PdfViewer } from "../../shared/ui/PdfViewer";
 import type { EquipmentType, Job, PartUsed, ReportItem, ReportOption, ReportResult } from "../../shared/lib/types";
 import { enqueue, saveBlob, usePendingFor } from "../../shared/offline/outbox";
 import { buildReportPdf, reportSummary, type ReportPdfInput } from "../../shared/pdf/reportPdf";
 import { Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, Chips, ErrorBox, Field, Input, MultiChips, Notice, SectionTitle, Select, Spinner, Textarea } from "../../shared/ui/ui";
+import { Button, Chips, ErrorBox, Field, Input, MultiChips, Notice, Pill, SectionTitle, Select, Spinner, Textarea } from "../../shared/ui/ui";
+import { EQUIPMENT_SPEC, readingsText } from "../../shared/lib/equipmentSpec";
 import { SignaturePad, type SignaturePadHandle } from "./SignaturePad";
 import { localPdfKey, reportFileName } from "./reportFiles";
 import { effectiveStatus } from "../jobs/actions";
 
 type Step = "form" | "review" | "sign" | "done";
-const DESIGNATIONS = ["Branch Manager", "Deputy Branch Manager", "Branch Head", "Officer in charge"];
+const DESIGNATIONS = ["Branch Manager", "Deputy Branch Manager", "Branch Head", "Officer", "Cashier"];
+const MAX_UNITS = 30;
+
+/** One equipment type at the site, with one entry per unit (AC 1, AC 2 …) */
+interface Group {
+  type: EquipmentType;
+  units: ReportItem[];
+}
+const blankUnit = (type: EquipmentType, from?: Partial<ReportItem>): ReportItem => ({
+  equipment_type: type,
+  make: from?.make ?? "",
+  model: from?.model ?? "",
+  capacity: from?.capacity ?? "",
+  serial_no: "",
+  quantity: 1,
+  faults: [],
+  work_done: [],
+  readings: {},
+});
+const unitName = (type: EquipmentType, i: number, total: number) => `${equipmentLabel(type)}${total > 1 ? ` ${i + 1}` : ""}`;
 
 const optionsFor = (opts: ReportOption[] | undefined, cat: ReportOption["category"], type?: EquipmentType) =>
   (opts ?? []).filter((o) => o.is_active && o.category === cat && (!o.equipment_type || o.equipment_type === type)).map((o) => o.label);
@@ -41,35 +62,53 @@ function ReportFlowInner({ job }: { job: Job }) {
   const status = effectiveStatus(job, pending);
 
   const [step, setStep] = useState<Step>("form");
-  const [items, setItems] = useState<ReportItem[]>([]);
+  const [groups, setGroups] = useState<Group[] | null>(null);
   const [parts, setParts] = useState<PartUsed[]>([]);
   const [result, setResult] = useState<ReportResult>("fixed");
   const [remarks, setRemarks] = useState("");
-  const [bmName, setBmName] = useState(job.bm_name ?? "");
-  const [bmDesignation, setBmDesignation] = useState("Branch Manager");
+  const [contactName, setContactName] = useState(job.bm_name ?? "");
+  const [designation, setDesignation] = useState<string | null>(job.bm_name ? "Branch Manager" : null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [signed, setSigned] = useState(false);
   const [pdf, setPdf] = useState<Blob | null>(null);
+  const [viewing, setViewing] = useState(false);
   const sigRef = useRef<SignaturePadHandle>(null);
   const version = (reports?.[0]?.version ?? 0) + 1;
 
-  // Start with the machines we know about: the complaint's equipment, or the site's list for PM visits
+  // Start with what we know: the complaint's equipment, or the site's equipment list for PM visits
   useEffect(() => {
-    if (items.length) return;
-    if (job.job_type === "complaint" && job.equipment_type) {
-      const known = equipment?.find((e) => e.equipment_type === job.equipment_type && e.is_active);
-      setItems([{ equipment_type: job.equipment_type, make: known?.make ?? "", model: known?.model ?? "", capacity: known?.capacity ?? "", serial_no: known?.serial_no ?? "", quantity: 1, faults: [], work_done: [] }]);
-    } else if (equipment && equipment.length) {
-      setItems(
-        equipment
-          .filter((e) => e.is_active)
-          .map((e) => ({ equipment_type: e.equipment_type, make: e.make ?? "", model: e.model ?? "", capacity: e.capacity ?? "", serial_no: e.serial_no ?? "", quantity: e.quantity, faults: [], work_done: [] })),
+    if (groups || !equipment) return;
+    const known = equipment.filter((e) => e.is_active);
+    const unitsFor = (type: EquipmentType) => {
+      const rows = known.filter((e) => e.equipment_type === type);
+      const units = rows.flatMap((e) =>
+        Array.from({ length: Math.min(e.quantity, MAX_UNITS) }, () => ({
+          ...blankUnit(type, { make: e.make ?? "", model: e.model ?? "", capacity: e.capacity ?? "" }),
+          serial_no: e.quantity === 1 ? e.serial_no ?? "" : "",
+        })),
       );
-    } else if (equipment) {
-      setItems([{ equipment_type: job.equipment_type ?? "ac", quantity: 1, faults: [], work_done: [] }]);
-    }
-  }, [equipment, job, items.length]);
+      return units.length ? units.slice(0, MAX_UNITS) : [blankUnit(type)];
+    };
+    const types: EquipmentType[] =
+      job.job_type === "complaint" && job.equipment_type ? [job.equipment_type] : [...new Set(known.map((e) => e.equipment_type))];
+    setGroups(types.map((type) => ({ type, units: unitsFor(type) })));
+  }, [equipment, job, groups]);
+
+  // Flat list for the server and the PDF: one entry per unit
+  const items: ReportItem[] = useMemo(
+    () =>
+      (groups ?? []).flatMap((g) =>
+        g.units.map((u, i) => ({ ...u, equipment_type: g.type, quantity: 1, unit_no: g.units.length > 1 ? i + 1 : undefined })),
+      ),
+    [groups],
+  );
+
+  const toggleType = (type: EquipmentType) => {
+    const gs = groups ?? [];
+    setGroups(gs.some((g) => g.type === type) ? gs.filter((g) => g.type !== type) : [...gs, { type, units: [blankUnit(type)] }]);
+  };
+  const setGroup = (type: EquipmentType, units: ReportItem[]) => setGroups((groups ?? []).map((g) => (g.type === type ? { ...g, units } : g)));
 
   const partOptions = useMemo(() => [...new Set(items.flatMap((it) => optionsFor(options, "part", it.equipment_type)))], [items, options]);
 
@@ -83,8 +122,8 @@ function ReportFlowInner({ job }: { job: Job }) {
     result,
     remarks: remarks.trim(),
     technicianName: job.technician_name ?? me.full_name,
-    bmName: bmName.trim(),
-    bmDesignation,
+    bmName: contactName.trim(),
+    bmDesignation: designation,
     signaturePng,
     signedAt,
     signedLat: pos?.lat ?? null,
@@ -93,9 +132,12 @@ function ReportFlowInner({ job }: { job: Job }) {
   });
 
   const validate = () => {
-    if (!items.length) return "Add at least one machine.";
-    for (const it of items) if (!it.work_done.length) return `Choose the work done for ${equipmentLabel(it.equipment_type)}.`;
-    if (!bmName.trim()) return "Enter the Branch Manager's name.";
+    if (!groups?.length) return "Choose the equipment you worked on.";
+    for (const g of groups)
+      g.units.forEach((u, i) => {
+        if (!u.work_done.length) throw new Error(`Choose the work done for ${unitName(g.type, i, g.units.length)}.`);
+      });
+    if (!contactName.trim()) return "Enter the name of the bank's contact person who will sign.";
     return null;
   };
 
@@ -150,8 +192,8 @@ function ReportFlowInner({ job }: { job: Job }) {
                 parts_replaced: parts,
                 result,
                 remarks: remarks.trim() || null,
-                bm_name: bmName.trim(),
-                bm_designation: bmDesignation,
+                bm_name: contactName.trim(),
+                bm_designation: designation,
                 signed_at: signedAt,
                 signed_lat: pos?.lat ?? null,
                 signed_lng: pos?.lng ?? null,
@@ -191,19 +233,27 @@ function ReportFlowInner({ job }: { job: Job }) {
           <div>
             <h2 className="text-xl font-semibold">Job completed</h2>
             <p className="mt-1 text-sm text-ink-muted">
-              Signed by {bmName}. {navigator.onLine ? "Uploading to the office now." : "Saved on the phone – it will upload when signal returns."}
+              Signed by {contactName}. {navigator.onLine ? "Uploading to the office now." : "Saved on the phone – it will upload when signal returns."}
             </p>
           </div>
           <Button full onClick={() => shareFile(pdf, reportFileName(job, version), `Service report ${job.job_number} – ${job.bank_code} ${job.site_name}`)}>
             <Share2 className="h-5 w-5" /> Share PDF on WhatsApp
           </Button>
-          <Button full variant="secondary" onClick={() => openBlob(pdf)}>
+          <Button full variant="secondary" onClick={() => setViewing(true)}>
             <FileText className="h-5 w-5" /> View PDF
           </Button>
           <Button full variant="ghost" onClick={() => navigate(me.role === "technician" ? "/t" : `/o/jobs/${job.id}`, { replace: true })}>
             Next job
           </Button>
         </Page>
+        {viewing && (
+          <PdfViewer
+            blob={pdf}
+            filename={reportFileName(job, version)}
+            shareText={`Service report ${job.job_number} – ${job.bank_code} ${job.site_name}`}
+            onClose={() => setViewing(false)}
+          />
+        )}
       </>
     );
   }
@@ -211,10 +261,10 @@ function ReportFlowInner({ job }: { job: Job }) {
   if (step === "sign") {
     return (
       <>
-        <TopBar back title="Branch Manager signature" subtitle={job.job_number} right={<Button small variant="ghost" onClick={() => setStep("review")}>Back</Button>} />
+        <TopBar back title="Signature" subtitle={job.job_number} right={<Button small variant="ghost" onClick={() => setStep("review")}>Back</Button>} />
         <Page className="space-y-4">
           <div className="card p-4 text-sm">
-            <p className="text-ink-muted">Please hand the phone to the Branch Manager.</p>
+            <p className="text-ink-muted">Please hand the phone to {contactName.trim()}{designation ? ` (${designation})` : ""}.</p>
             <p className="mt-2 text-ink">
               I confirm that the work described in this report was carried out at <b>{job.bank_code} {job.site_name}</b> to my satisfaction.
             </p>
@@ -222,8 +272,8 @@ function ReportFlowInner({ job }: { job: Job }) {
           <SignaturePad ref={sigRef} onChange={(e) => setSigned(!e)} />
           <div className="flex items-center justify-between text-sm">
             <div>
-              <div className="font-semibold">{bmName}</div>
-              <div className="text-ink-muted">{bmDesignation}</div>
+              <div className="font-semibold">{contactName}</div>
+              {designation && <div className="text-ink-muted">{designation}</div>}
             </div>
             <Button small variant="ghost" onClick={() => sigRef.current?.clear()}>
               Clear
@@ -255,15 +305,16 @@ function ReportFlowInner({ job }: { job: Job }) {
               <div key={i} className="p-3 text-sm">
                 <div className="font-semibold">
                   {equipmentLabel(it.equipment_type)}
-                  {it.quantity && it.quantity > 1 ? ` × ${it.quantity}` : ""} {it.make && `· ${it.make}`}
+                  {it.unit_no ? ` ${it.unit_no}` : ""} {[it.make, it.capacity].filter(Boolean).length > 0 && `· ${[it.make, it.capacity].filter(Boolean).join(" ")}`}
                 </div>
+                {readingsText(it.equipment_type, it.readings) && <div className="text-ink-muted">{readingsText(it.equipment_type, it.readings)}</div>}
                 <div className="text-ink-muted">Work: {it.work_done.join(", ")}</div>
                 {it.condition && <div className="text-ink-muted">After service: {it.condition}</div>}
               </div>
             ))}
           </div>
           <Button full onClick={() => setStep("sign")}>
-            Ask BM to sign
+            Ask contact person to sign
           </Button>
         </Page>
       </>
@@ -276,24 +327,22 @@ function ReportFlowInner({ job }: { job: Job }) {
       <Page className="space-y-2">
         {version > 1 && <Notice>This will be version {version} of the report. The earlier signed version is kept.</Notice>}
 
-        <SectionTitle
-          action={
-            <Button small variant="ghost" onClick={() => setItems([...items, { equipment_type: items[0]?.equipment_type ?? "ac", quantity: 1, faults: [], work_done: [] }])}>
-              <Plus className="h-4 w-4" /> Add machine
-            </Button>
-          }
-        >
-          Equipment checked
-        </SectionTitle>
-        {items.length === 0 && <Spinner label="Loading branch equipment…" />}
-        {items.map((it, i) => (
-          <ItemEditor
-            key={i}
-            item={it}
-            options={options}
-            onChange={(n) => setItems(items.map((x, j) => (j === i ? n : x)))}
-            onRemove={items.length > 1 ? () => setItems(items.filter((_, j) => j !== i)) : undefined}
+        <SectionTitle>Which equipment did you work on?</SectionTitle>
+        {!groups ? (
+          <Spinner label="Loading branch equipment…" />
+        ) : (
+          <MultiChips
+            options={EQUIPMENT.map((e) => e.label)}
+            value={groups.map((g) => equipmentLabel(g.type))}
+            onChange={(labels) => {
+              const changed = EQUIPMENT.find((e) => labels.includes(e.label) !== groups.some((g) => g.type === e.value));
+              if (changed) toggleType(changed.value);
+            }}
           />
+        )}
+        {groups?.length === 0 && <p className="text-sm text-ink-muted">Tap the equipment above to start.</p>}
+        {groups?.map((g) => (
+          <EquipmentSection key={g.type} group={g} options={options} onChange={(units) => setGroup(g.type, units)} />
         ))}
 
         <SectionTitle>Parts replaced</SectionTitle>
@@ -307,16 +356,26 @@ function ReportFlowInner({ job }: { job: Job }) {
 
         <SectionTitle>Signing by</SectionTitle>
         <div className="space-y-3">
-          <Field label="Branch Manager name" required>
-            <Input value={bmName} onChange={(e) => setBmName(e.target.value)} placeholder="Full name" />
+          <Field label="Contact person name" required>
+            <Input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Name of the person who will sign" />
           </Field>
-          <Field label="Designation">
-            <Select value={bmDesignation} onChange={(e) => setBmDesignation(e.target.value)}>
+          <div>
+            <div className="label">
+              Designation <span className="font-normal text-ink-muted">(optional)</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
               {DESIGNATIONS.map((d) => (
-                <option key={d}>{d}</option>
+                <button
+                  type="button"
+                  key={d}
+                  onClick={() => setDesignation(designation === d ? null : d)}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${designation === d ? "border-brand bg-brand text-white" : "border-ink-line"}`}
+                >
+                  {d}
+                </button>
               ))}
-            </Select>
-          </Field>
+            </div>
+          </div>
         </div>
 
         {err && <ErrorBox message={err} />}
@@ -324,7 +383,12 @@ function ReportFlowInner({ job }: { job: Job }) {
           <Button
             full
             onClick={() => {
-              const v = validate();
+              let v: string | null;
+              try {
+                v = validate();
+              } catch (e) {
+                v = (e as Error).message;
+              }
               setErr(v);
               if (!v) setStep("review");
             }}
@@ -337,68 +401,204 @@ function ReportFlowInner({ job }: { job: Job }) {
   );
 }
 
-function ItemEditor({ item, options, onChange, onRemove }: { item: ReportItem; options: ReportOption[] | undefined; onChange: (i: ReportItem) => void; onRemove?: () => void }) {
-  const t = item.equipment_type;
-  const makes = optionsFor(options, "make", t);
-  const faults = optionsFor(options, "fault", t);
-  const work = optionsFor(options, "work_done", t);
-  const conditions = optionsFor(options, "condition", t);
-  const [otherFault, setOtherFault] = useState("");
-  const [otherWork, setOtherWork] = useState("");
-  const set = (p: Partial<ReportItem>) => onChange({ ...item, ...p });
+function EquipmentSection({ group, options, onChange }: { group: Group; options: ReportOption[] | undefined; onChange: (units: ReportItem[]) => void }) {
+  const { type, units } = group;
+  const [open, setOpen] = useState<number>(0);
+  const label = equipmentLabel(type);
+  const setUnit = (i: number, u: ReportItem) => onChange(units.map((x, j) => (j === i ? u : x)));
+  const add = () => {
+    if (units.length >= MAX_UNITS) return;
+    const last = units[units.length - 1];
+    onChange([...units, blankUnit(type, last)]);
+    setOpen(units.length);
+  };
+  const remove = () => units.length > 1 && onChange(units.slice(0, -1));
+  // Copy unit 1's service details to every unit (each keeps its own serial no. and location)
+  const copyToAll = () => {
+    const src = units[0];
+    onChange(
+      units.map((u, i) =>
+        i === 0
+          ? u
+          : {
+              ...u,
+              make: src.make,
+              model: src.model,
+              capacity: src.capacity,
+              faults: [...src.faults],
+              work_done: [...src.work_done],
+              condition: src.condition,
+              readings: { ...src.readings, location: u.readings?.location ?? "" },
+            },
+      ),
+    );
+  };
 
   return (
-    <div className="card mb-3 space-y-3 p-3">
-      <div className="flex items-center gap-2">
-        <Select value={t} onChange={(e) => set({ equipment_type: e.target.value as EquipmentType, faults: [], work_done: [], make: "" })} className="font-semibold">
-          {EQUIPMENT.map((e) => (
-            <option key={e.value} value={e.value}>{e.label}</option>
-          ))}
-        </Select>
-        <Input type="number" min={1} value={item.quantity ?? 1} onChange={(e) => set({ quantity: Math.max(1, Number(e.target.value) || 1) })} className="w-20" aria-label="Quantity" />
-        {onRemove && (
-          <button onClick={onRemove} className="rounded p-2 text-ink-muted" aria-label="Remove machine">
-            <Trash2 className="h-5 w-5" />
+    <div className="card mb-3 overflow-hidden">
+      <div className="flex items-center justify-between bg-brand-tint px-3 py-2.5">
+        <div className="font-semibold text-brand">{label}</div>
+        <div className="flex items-center gap-1">
+          <span className="mr-1 text-xs text-ink-muted">How many</span>
+          <button type="button" onClick={remove} disabled={units.length <= 1} className="rounded border border-ink-line bg-white p-1.5 disabled:opacity-40" aria-label={`One less ${label}`}>
+            <Minus className="h-4 w-4" />
           </button>
-        )}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <Input list={`makes-${t}`} value={item.make ?? ""} onChange={(e) => set({ make: e.target.value })} placeholder="Make" />
-          <datalist id={`makes-${t}`}>
-            {makes.map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
-        </div>
-        <Input value={item.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder="Model" />
-        <Input value={item.capacity ?? ""} onChange={(e) => set({ capacity: e.target.value })} placeholder="Capacity (1.5 Ton, 5 kVA)" />
-        <Input value={item.serial_no ?? ""} onChange={(e) => set({ serial_no: e.target.value })} placeholder="Serial no." />
-      </div>
-      <div>
-        <div className="label">Fault found</div>
-        <MultiChips options={[...new Set([...faults, ...item.faults])]} value={item.faults} onChange={(v) => set({ faults: v })} />
-        <AddOther value={otherFault} setValue={setOtherFault} onAdd={(v) => set({ faults: [...item.faults, v] })} />
-      </div>
-      <div>
-        <div className="label">Work done *</div>
-        <MultiChips options={[...new Set([...work, ...item.work_done])]} value={item.work_done} onChange={(v) => set({ work_done: v })} />
-        <AddOther value={otherWork} setValue={setOtherWork} onAdd={(v) => set({ work_done: [...item.work_done, v] })} />
-      </div>
-      <div>
-        <div className="label">Condition after service</div>
-        <div className="flex flex-wrap gap-2">
-          {conditions.map((c) => (
-            <button
-              key={c}
-              onClick={() => set({ condition: item.condition === c ? undefined : c })}
-              className={`rounded-full border px-3 py-1.5 text-sm ${item.condition === c ? "border-brand bg-brand text-white" : "border-ink-line"}`}
-            >
-              {c}
-            </button>
-          ))}
+          <span className="w-8 text-center font-semibold" aria-live="polite">
+            {units.length}
+          </span>
+          <button type="button" onClick={add} disabled={units.length >= MAX_UNITS} className="rounded border border-ink-line bg-white p-1.5 disabled:opacity-40" aria-label={`One more ${label}`}>
+            <Plus className="h-4 w-4" />
+          </button>
         </div>
       </div>
+      <div className="divide-y divide-ink-line">
+        {units.map((u, i) => (
+          <UnitCard
+            key={i}
+            type={type}
+            unit={u}
+            name={unitName(type, i, units.length)}
+            open={open === i || units.length === 1}
+            onToggle={() => setOpen(open === i ? -1 : i)}
+            onChange={(n) => setUnit(i, n)}
+            onCopyToAll={i === 0 && units.length > 1 ? copyToAll : undefined}
+            options={options}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function UnitCard({
+  type,
+  unit,
+  name,
+  open,
+  onToggle,
+  onChange,
+  onCopyToAll,
+  options,
+}: {
+  type: EquipmentType;
+  unit: ReportItem;
+  name: string;
+  open: boolean;
+  onToggle: () => void;
+  onChange: (u: ReportItem) => void;
+  onCopyToAll?: () => void;
+  options: ReportOption[] | undefined;
+}) {
+  const spec = EQUIPMENT_SPEC[type];
+  const makes = optionsFor(options, "make", type);
+  const faults = optionsFor(options, "fault", type);
+  const work = optionsFor(options, "work_done", type);
+  const conditions = optionsFor(options, "condition", type);
+  const [otherFault, setOtherFault] = useState("");
+  const [otherWork, setOtherWork] = useState("");
+  const set = (p: Partial<ReportItem>) => onChange({ ...unit, ...p });
+  const setReading = (k: string, v: string) => set({ readings: { ...unit.readings, [k]: v } });
+  const done = unit.work_done.length > 0;
+
+  return (
+    <div className="p-3">
+      <button type="button" onClick={onToggle} className="flex w-full items-center justify-between text-left">
+        <span className="font-semibold">
+          {name}
+          {unit.readings?.location ? <span className="font-normal text-ink-muted"> · {unit.readings.location}</span> : null}
+        </span>
+        <span className="flex items-center gap-2">
+          {done ? <Pill tone="blue">Done</Pill> : <Pill>To fill</Pill>}
+          {open ? <ChevronUp className="h-4 w-4 text-ink-muted" /> : <ChevronDown className="h-4 w-4 text-ink-muted" />}
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-3 space-y-3">
+          {onCopyToAll && (
+            <Button small variant="secondary" full onClick={onCopyToAll}>
+              <Copy className="h-4 w-4" /> Same work on all {equipmentLabel(type)}s – copy {name} to all
+            </Button>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Input list={`makes-${type}`} value={unit.make ?? ""} onChange={(e) => set({ make: e.target.value })} placeholder="Make" aria-label="Make" />
+              <datalist id={`makes-${type}`}>
+                {makes.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </div>
+            <Input value={unit.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder="Model" aria-label="Model" />
+            {spec.capacityOptions.length > 0 && (
+              <div>
+                <Input list={`cap-${type}`} value={unit.capacity ?? ""} onChange={(e) => set({ capacity: e.target.value })} placeholder="Capacity" aria-label="Capacity" />
+                <datalist id={`cap-${type}`}>
+                  {spec.capacityOptions.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+            )}
+            <Input value={unit.serial_no ?? ""} onChange={(e) => set({ serial_no: e.target.value })} placeholder="Serial no." aria-label="Serial number" />
+          </div>
+
+          {spec.fields.length > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              {spec.fields.map((f) =>
+                f.kind === "select" ? (
+                  <label key={f.key} className="block text-xs text-ink-muted">
+                    {f.label}
+                    <Select value={unit.readings?.[f.key] ?? ""} onChange={(e) => setReading(f.key, e.target.value)} className="mt-1 py-2">
+                      <option value="">—</option>
+                      {f.options!.map((o) => (
+                        <option key={o}>{o}</option>
+                      ))}
+                    </Select>
+                  </label>
+                ) : (
+                  <label key={f.key} className={`block text-xs text-ink-muted ${f.kind === "text" ? "col-span-2" : ""}`}>
+                    {f.label}
+                    {f.unit ? ` (${f.unit})` : ""}
+                    <Input
+                      className="mt-1 py-2"
+                      inputMode={f.kind === "number" ? "decimal" : undefined}
+                      value={unit.readings?.[f.key] ?? ""}
+                      onChange={(e) => setReading(f.key, f.kind === "number" ? e.target.value.replace(/[^\d.]/g, "") : e.target.value)}
+                    />
+                  </label>
+                ),
+              )}
+            </div>
+          )}
+
+          <div>
+            <div className="label">Fault found</div>
+            <MultiChips options={[...new Set([...faults, ...unit.faults])]} value={unit.faults} onChange={(v) => set({ faults: v })} />
+            <AddOther value={otherFault} setValue={setOtherFault} onAdd={(v) => set({ faults: [...unit.faults, v] })} />
+          </div>
+          <div>
+            <div className="label">Work done *</div>
+            <MultiChips options={[...new Set([...work, ...unit.work_done])]} value={unit.work_done} onChange={(v) => set({ work_done: v })} />
+            <AddOther value={otherWork} setValue={setOtherWork} onAdd={(v) => set({ work_done: [...unit.work_done, v] })} />
+          </div>
+          <div>
+            <div className="label">Condition after service</div>
+            <div className="flex flex-wrap gap-2">
+              {conditions.map((c) => (
+                <button
+                  type="button"
+                  key={c}
+                  onClick={() => set({ condition: unit.condition === c ? undefined : c })}
+                  className={`rounded-full border px-3 py-1.5 text-sm ${unit.condition === c ? "border-brand bg-brand text-white" : "border-ink-line"}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -443,7 +643,13 @@ function PartsEditor({ parts, options, onChange }: { parts: PartUsed[]; options:
       {parts.map((p) => (
         <div key={p.name} className="flex items-center gap-2">
           <span className="flex-1 text-sm font-medium">{p.name}</span>
-          <Input type="number" min={1} value={p.qty} onChange={(e) => onChange(parts.map((x) => (x.name === p.name ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) } : x)))} className="w-20" aria-label={`${p.name} quantity`} />
+          <button type="button" onClick={() => onChange(parts.map((x) => (x.name === p.name ? { ...x, qty: Math.max(1, x.qty - 1) } : x)))} className="rounded border border-ink-line p-1.5" aria-label={`One less ${p.name}`}>
+            <Minus className="h-4 w-4" />
+          </button>
+          <span className="w-8 text-center font-semibold">{p.qty}</span>
+          <button type="button" onClick={() => onChange(parts.map((x) => (x.name === p.name ? { ...x, qty: x.qty + 1 } : x)))} className="rounded border border-ink-line p-1.5" aria-label={`One more ${p.name}`}>
+            <Plus className="h-4 w-4" />
+          </button>
           <button onClick={() => onChange(parts.filter((x) => x.name !== p.name))} className="rounded p-2 text-ink-muted" aria-label={`Remove ${p.name}`}>
             <Trash2 className="h-4 w-4" />
           </button>

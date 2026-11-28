@@ -3,6 +3,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import type { Company, Job, PartUsed, ReportItem, ReportResult } from "../lib/types";
 import { RESULTS, equipmentLabel, fmtDate, fmtDateTime, fmtTime, sourceLabel } from "../lib/format";
+import { readingsText } from "../lib/equipmentSpec";
 
 export interface ReportPdfInput {
   company: Company;
@@ -15,7 +16,7 @@ export interface ReportPdfInput {
   remarks: string;
   technicianName: string;
   bmName: string;
-  bmDesignation: string;
+  bmDesignation: string | null; // optional: Branch Manager, Deputy Branch Manager …
   signaturePng: Uint8Array;
   signedAt: string;
   signedLat: number | null;
@@ -178,7 +179,13 @@ export function reportSummary(i: ReportPdfInput): string {
     `Our technician ${i.technicianName} attended ${i.job.bank_code} ${i.job.site_name} on ${fmtDate(when)} at ${fmtTime(when)} for ${visit}.`,
   ];
   if (i.job.job_type === "complaint" && i.job.problem) parts.push(`The problem reported was: "${i.job.problem.trim().replace(/\.$/, "")}".`);
-  const machines = i.items.map((it) => `${it.quantity && it.quantity > 1 ? `${it.quantity} x ` : ""}${equipmentLabel(it.equipment_type)}${it.make ? ` (${it.make})` : ""}`);
+  // "2 x AC (Voltas), 1 x UPS (APC)" – units of the same type and make counted together
+  const counts = new Map<string, number>();
+  for (const it of i.items) {
+    const k = `${equipmentLabel(it.equipment_type)}${it.make ? ` (${it.make})` : ""}`;
+    counts.set(k, (counts.get(k) ?? 0) + (it.quantity ?? 1));
+  }
+  const machines = [...counts].map(([k, n]) => `${n > 1 ? `${n} x ` : ""}${k}`);
   if (machines.length) parts.push(`The following equipment was checked: ${machines.join(", ")}.`);
   const faults = [...new Set(i.items.flatMap((it) => it.faults))].filter((f) => !/no fault/i.test(f));
   parts.push(faults.length ? `On inspection, the following was found: ${faults.map(lower).join("; ")}.` : "On inspection, no fault was found.");
@@ -270,12 +277,14 @@ export async function buildReportPdf(i: ReportPdfInput): Promise<Uint8Array> {
   // ---------- Equipment ----------
   w.heading("Equipment checked");
   w.table(
-    ["Equipment", "Make / model", "Capacity / serial", "Fault found", "Work done", "Condition"],
-    [12, 15, 15, 20, 22, 16],
+    ["Equipment", "Make / model / capacity", "Readings", "Fault found", "Work done", "Condition"],
+    [11, 17, 18, 17, 21, 16],
     i.items.map((it) => [
-      `${equipmentLabel(it.equipment_type)}${it.quantity && it.quantity > 1 ? ` x ${it.quantity}` : ""}`,
-      [it.make, it.model].filter(Boolean).join(" ") || "—",
-      [it.capacity, it.serial_no && `S/N ${it.serial_no}`].filter(Boolean).join(", ") || "—",
+      `${equipmentLabel(it.equipment_type)}${it.unit_no ? ` ${it.unit_no}` : ""}${it.quantity && it.quantity > 1 ? ` x ${it.quantity}` : ""}${
+        it.readings?.location ? `\n${it.readings.location}` : ""
+      }`,
+      [[it.make, it.model].filter(Boolean).join(" "), it.capacity, it.serial_no && `S/N ${it.serial_no}`].filter(Boolean).join(", ") || "—",
+      readingsText(it.equipment_type, Object.fromEntries(Object.entries(it.readings ?? {}).filter(([k]) => k !== "location"))) || "—",
       list(it.faults),
       list(it.work_done),
       it.condition ?? "—",
@@ -293,7 +302,7 @@ export async function buildReportPdf(i: ReportPdfInput): Promise<Uint8Array> {
 
   // ---------- Verification ----------
   w.ensure(150);
-  w.heading("Verification by bank");
+  w.heading("Verified by bank");
   const boxTop = w.y;
   const boxH = 118;
   w.page.drawRectangle({ x: w.m, y: boxTop - boxH, width: w.cw, height: boxH, borderColor: BRAND, borderWidth: 1 });
@@ -302,7 +311,7 @@ export async function buildReportPdf(i: ReportPdfInput): Promise<Uint8Array> {
   w.page.drawImage(sig, { x: w.m + 14, y: boxTop - 10 - ss.height, width: ss.width, height: ss.height });
   w.page.drawLine({ start: { x: w.m + 14, y: boxTop - 80 }, end: { x: w.m + 240, y: boxTop - 80 }, thickness: 0.6, color: MUTED });
   w.page.drawText(safe(i.bmName), { x: w.m + 14, y: boxTop - 94, size: 10, font: bold, color: INK });
-  w.page.drawText(safe(`${i.bmDesignation}, ${i.job.bank_code} ${i.job.site_name}`), {
+  w.page.drawText(safe([i.bmDesignation, `${i.job.bank_code} ${i.job.site_name}`].filter(Boolean).join(", ")), {
     x: w.m + 14,
     y: boxTop - 107,
     size: 8.5,
