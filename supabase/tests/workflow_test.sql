@@ -215,4 +215,13 @@ delete from storage.objects where name like '%photo2.jpg';
 reset role;
 select t.check(exists (select 1 from storage.objects where name like '%photo2.jpg'), 'technician cannot delete files');
 
+insert into storage.objects (bucket_id, name) values ('company-assets', :'co' || '/packs/ro/2026-Q3.pdf'), ('company-assets', :'co' || '/logo.png');
+set role authenticated;
+select t.login(:'tech1');
+select t.check((select count(*) from storage.objects where bucket_id = 'company-assets') = 1, 'technician sees the logo but not quarterly packs');
+select t.login(:'office');
+select t.check((select count(*) from storage.objects where bucket_id = 'company-assets') = 2, 'office sees quarterly packs');
+reset role;
+select t.check((select file_size_limit from storage.buckets where id = 'job-files') = 10485760, 'uploads limited to 10 MB');
+
 select 'All backend tests passed.';

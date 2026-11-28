@@ -128,8 +128,9 @@ create policy "admin reads" on public.activity_log for select to authenticated
 -- ---------- Storage ----------
 --   job-files/<company_id>/<job_id>/<file>   photos, signatures, report PDFs (never overwritten)
 --   company-assets/<company_id>/<file>       logos, quarterly packs
-insert into storage.buckets (id, name, public)
-values ('job-files', 'job-files', false), ('company-assets', 'company-assets', false)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('job-files', 'job-files', false, 10485760, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+       ('company-assets', 'company-assets', false, 10485760, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
 on conflict (id) do nothing;
 
 create policy "job files read" on storage.objects for select to authenticated
@@ -147,7 +148,9 @@ create policy "job files admin delete" on storage.objects for delete to authenti
 
 create policy "company assets read" on storage.objects for select to authenticated
   using (bucket_id = 'company-assets'
-         and public.try_uuid((storage.foldername(name))[1]) = (select public.my_company_id()));
+         and public.try_uuid((storage.foldername(name))[1]) = (select public.my_company_id())
+         -- quarterly packs (every report of a region): office/admin only
+         and ((storage.foldername(name))[2] is distinct from 'packs' or (select public.is_staff())));
 create policy "company assets staff upload" on storage.objects for insert to authenticated
   with check (bucket_id = 'company-assets'
               and public.try_uuid((storage.foldername(name))[1]) = (select public.my_company_id())
