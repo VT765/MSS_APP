@@ -6,6 +6,7 @@ import { must, supabase } from "../../shared/lib/supabase";
 import { invalidateJobData } from "../../shared/lib/data";
 import { enqueue, saveBlob } from "../../shared/offline/outbox";
 import type { Job, JobStatus } from "../../shared/lib/types";
+import { savedToast, toast } from "../../shared/ui/toast";
 
 export async function markReached(job: Job) {
   const id = newId();
@@ -23,6 +24,7 @@ export async function markReached(job: Job) {
       },
     ],
   });
+  savedToast("Marked as reached");
 }
 
 export async function putOnHold(job: Job, reason: string, note: string) {
@@ -40,6 +42,7 @@ export async function putOnHold(job: Job, reason: string, note: string) {
       },
     ],
   });
+  savedToast("Job put on hold");
 }
 
 export async function markResolved(job: Job, note: string) {
@@ -53,6 +56,7 @@ export async function markResolved(job: Job, note: string) {
       { kind: "rpc", fn: "mark_resolved", args: { p_job_id: job.id, p_note: note || null, p_at: new Date().toISOString(), p_client_ref: id } },
     ],
   });
+  savedToast("Marked as resolved");
 }
 
 export async function addPhoto(job: Job, file: File, caption?: string) {
@@ -82,6 +86,7 @@ export async function addPhoto(job: Job, file: File, caption?: string) {
       },
     ],
   });
+  savedToast("Photo added");
 }
 
 /** Office actions (online) */
@@ -92,22 +97,27 @@ export function useOfficeActions() {
     assign: async (jobId: string, technicianId: string, date: string) => {
       await must(supabase.rpc("assign_job", { p_job_id: jobId, p_technician_id: technicianId, p_scheduled_date: date }));
       done();
+      toast("Technician assigned");
     },
     plan: async (jobIds: string[], technicianId: string, date: string) => {
       await must(supabase.rpc("plan_jobs", { p_job_ids: jobIds, p_technician_id: technicianId, p_date: date }));
       done();
+      toast(`${jobIds.length} visit${jobIds.length > 1 ? "s" : ""} assigned`);
     },
     cancel: async (jobId: string, reason: string) => {
       await must(supabase.rpc("cancel_job", { p_job_id: jobId, p_reason: reason }));
       done();
+      toast("Job cancelled", "info");
     },
     reopen: async (jobId: string, reason: string) => {
       await must(supabase.rpc("reopen_job", { p_job_id: jobId, p_reason: reason }));
       done();
+      toast("Job reopened");
     },
     update: async (jobId: string, patch: Partial<Job>) => {
       await must(supabase.from("jobs").update(patch).eq("id", jobId));
       done();
+      toast("Changes saved");
     },
   };
 }

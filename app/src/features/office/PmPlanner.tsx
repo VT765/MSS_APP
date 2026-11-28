@@ -6,7 +6,7 @@ import { addDays, fmtShortDate, todayIST } from "../../shared/lib/format";
 import { errorText } from "../../shared/lib/supabase";
 import type { Job } from "../../shared/lib/types";
 import { Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, Chips, EmptyState, ErrorBox, Select, Spinner } from "../../shared/ui/ui";
+import { Button, Chips, EmptyState, ErrorBox, Select, ListSkeleton } from "../../shared/ui/ui";
 import { JobCard } from "../jobs/JobCard";
 import { AssignSheet } from "../jobs/JobDetail";
 
@@ -98,7 +98,7 @@ export default function PmPlanner() {
           </Select>
         </div>
 
-        {source.isLoading && <Spinner />}
+        {source.isLoading && <ListSkeleton />}
         {source.error && !source.data && <ErrorBox message={errorText(source.error)} onRetry={source.refetch} />}
         {source.data && rows.length === 0 && (
           <EmptyState icon={<CalendarCheck className="h-10 w-10" />} title="No PM visits here" text="PM visits are created automatically when you add an AMC contract." />

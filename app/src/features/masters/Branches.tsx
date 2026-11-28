@@ -9,7 +9,8 @@ import { errorText, must, supabase } from "../../shared/lib/supabase";
 import { parseCsv, requirePosition } from "../../shared/lib/device";
 import type { Equipment, EquipmentType, Site, SiteType } from "../../shared/lib/types";
 import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, Pill, SectionTitle, Select, Sheet, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
+import { toast } from "../../shared/ui/toast";
+import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, Pill, SectionTitle, Select, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
 
 export function BranchesPage() {
   const me = useMe();
@@ -62,7 +63,7 @@ export function BranchesPage() {
             <input type="checkbox" className="h-4 w-4 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Inactive
           </label>
         </div>
-        {isLoading && <Spinner />}
+        {isLoading && <ListSkeleton />}
         {error && !sites && <ErrorBox message={errorText(error)} onRetry={refetch} />}
         {sites && rows.length === 0 && (
           <EmptyState icon={<Building2 className="h-10 w-10" />} title="No branches" text={admin ? "Add them one by one, or import an Excel/CSV list." : undefined} />
@@ -165,6 +166,7 @@ export function BranchForm() {
       if (isNew) {
         const created = (await must(supabase.from("sites").insert(row).select().single())) as Site;
         await qc.invalidateQueries({ queryKey: qk.sites });
+        toast("Branch added");
         navigate(`/o/more/branches/${created.id}`, { replace: true });
       } else {
         await must(supabase.from("sites").update(row).eq("id", id!));

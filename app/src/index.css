@@ -5,7 +5,7 @@
 @layer base {
   html,
   body {
-    @apply bg-white text-ink antialiased;
+    @apply bg-canvas text-ink antialiased;
     -webkit-tap-highlight-color: transparent;
   }
   body {
@@ -16,18 +16,48 @@
   select {
     font-size: 16px; /* stops iPhone zooming into fields */
   }
+  /* visible keyboard focus everywhere, never on touch taps */
+  :focus-visible {
+    @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-white;
+  }
+  button,
+  a,
+  [role="button"],
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
 
 @layer components {
   .input {
-    @apply w-full rounded border border-ink-line bg-white px-3 py-2.5 text-ink placeholder:text-slate-400
-      focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+    @apply min-h-[48px] w-full rounded border border-ink-line bg-white px-3 py-2.5 text-ink transition-colors duration-fast
+      placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-slate-50 disabled:text-ink-muted;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-ink;
   }
   .card {
-    @apply rounded border border-ink-line bg-white;
+    @apply rounded-lg border border-ink-line/70 bg-white shadow-card;
+  }
+  /* pressed feedback without moving the layout (transform only) */
+  .press {
+    @apply transition-[transform,background-color,box-shadow] duration-fast active:scale-[0.98];
+  }
+  .chip {
+    @apply inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors duration-fast active:scale-[0.97];
+  }
+  .chip-off {
+    @apply border-ink-line bg-white text-ink hover:border-brand/40;
+  }
+  .chip-on {
+    @apply border-brand bg-brand text-white;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -36,16 +66,6 @@
 }
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
-}
-
-/* Service report printing */
-@media print {
-  .no-print {
-    display: none !important;
-  }
-  body {
-    background: white;
-  }
 }
 
 /* Login logo: quick, gentle entrance after the splash */
@@ -62,8 +82,23 @@
     transform: scale(1);
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .login-logo {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Service report printing */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
   }
 }

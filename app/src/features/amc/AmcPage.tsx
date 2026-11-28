@@ -9,7 +9,8 @@ import { errorText, must, supabase } from "../../shared/lib/supabase";
 import type { AmcRow, EquipmentType } from "../../shared/lib/types";
 import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
 import { BranchPicker } from "../masters/BranchPicker";
-import { Button, Chips, EmptyState, ErrorBox, Field, Input, MultiChips, Notice, Pill, Sheet, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
+import { toast } from "../../shared/ui/toast";
+import { Button, Chips, EmptyState, ErrorBox, Field, Input, MultiChips, Notice, Pill, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
 
 type F = "active" | "expiring" | "expired" | "all";
 
@@ -50,7 +51,7 @@ export default function AmcPage() {
           value={f}
           onChange={(v) => setParams({ f: v }, { replace: true })}
         />
-        {isLoading && <Spinner />}
+        {isLoading && <ListSkeleton />}
         {error && !data && <ErrorBox message={errorText(error)} onRetry={refetch} />}
         {data && rows.length === 0 && (
           <EmptyState icon={<FileSignature className="h-10 w-10" />} title="No contracts here" text={admin ? "Add an AMC and its PM visits are scheduled automatically." : undefined} />
@@ -169,6 +170,7 @@ export function AmcForm() {
       if (isNew) {
         await must(supabase.from("amc_contracts").insert(row));
         invalidateJobData(qc);
+        toast(`AMC saved – ${f.pm_visits} PM visits scheduled`);
         navigate("/o/amc", { replace: true });
         return;
       }

@@ -6,7 +6,7 @@ import { addDays, equipmentLabel, fmtDate, fmtDateTime, statusLabel, todayIST } 
 import { errorText } from "../../shared/lib/supabase";
 import { downloadFile, toCsv } from "../../shared/lib/device";
 import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, Chips, EmptyState, ErrorBox, Spinner } from "../../shared/ui/ui";
+import { Button, Chips, EmptyState, ErrorBox, ListSkeleton } from "../../shared/ui/ui";
 import { JobCard } from "../jobs/JobCard";
 
 type F = "open" | "new" | "on_hold" | "today" | "completed" | "cancelled";
@@ -112,7 +112,7 @@ export default function JobsPage() {
           value={t}
           onChange={(v) => set("t", v)}
         />
-        {isLoading && <Spinner />}
+        {isLoading && <ListSkeleton />}
         {error && !data && <ErrorBox message={errorText(error)} onRetry={refetch} />}
         {data && rows.length === 0 && <EmptyState icon={<ClipboardList className="h-10 w-10" />} title="No jobs here" />}
         <div className="space-y-2">

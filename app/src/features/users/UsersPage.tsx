@@ -7,7 +7,7 @@ import { ROLES, roleLabel } from "../../shared/lib/format";
 import { adminUsers, errorText } from "../../shared/lib/supabase";
 import type { Profile, Role } from "../../shared/lib/types";
 import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, ErrorBox, Field, Input, ListRow, Notice, Pill, SectionTitle, Sheet, Spinner } from "../../shared/ui/ui";
+import { Button, ErrorBox, Field, Input, ListRow, Notice, Pill, SectionTitle, Sheet, ListSkeleton } from "../../shared/ui/ui";
 
 const genPassword = () => {
   const words = "blue,tiger,river,stone,cloud,mango,rocket,silver,green,lotus,delta,amber".split(",");
@@ -36,7 +36,7 @@ export default function UsersPage() {
     <>
       <TopBar back="/o/more" title="Users & roles" />
       <Page>
-        {isLoading && <Spinner />}
+        {isLoading && <ListSkeleton />}
         {groups.map((g) => {
           const list = (people ?? []).filter((p) => p.role === g.role);
           return (

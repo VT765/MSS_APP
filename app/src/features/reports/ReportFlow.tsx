@@ -7,6 +7,7 @@ import { EQUIPMENT, RESULTS, equipmentLabel } from "../../shared/lib/format";
 import { downloadBlob, errorText } from "../../shared/lib/supabase";
 import { getPosition, newId, sha256Hex, shareFile } from "../../shared/lib/device";
 import { PdfViewer } from "../../shared/ui/PdfViewer";
+import { haptic } from "../../shared/ui/toast";
 import type { EquipmentType, Job, PartUsed, ReportItem, ReportOption, ReportResult } from "../../shared/lib/types";
 import { enqueue, saveBlob, usePendingFor } from "../../shared/offline/outbox";
 import { buildReportPdf, reportSummary, type ReportPdfInput } from "../../shared/pdf/reportPdf";
@@ -206,6 +207,7 @@ function ReportFlowInner({ job }: { job: Job }) {
       });
       setPdf(pdfBlob);
       setStep("done");
+      haptic(25);
     } catch (e) {
       setErr(errorText(e));
     } finally {

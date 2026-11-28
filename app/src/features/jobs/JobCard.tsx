@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, CalendarDays, MapPin, User } from "lucide-react";
 import type { Job } from "../../shared/lib/types";
 import { equipmentLabel, fmtShortDate, isPmOverdue } from "../../shared/lib/format";
-import { Pill, StatusBadge } from "../../shared/ui/ui";
+import { Pill, StatusBadge, statusAccent } from "../../shared/ui/ui";
 
 export function JobCard({
   job,
@@ -22,6 +22,9 @@ export function JobCard({
   statusOverride?: Job["status"];
 }) {
   const overdue = isPmOverdue(job);
+  const st = statusOverride ?? job.status;
+  // coloured left edge = status at a glance (the badge repeats it in words)
+  const edge = `relative overflow-hidden before:absolute before:inset-y-0 before:left-0 before:w-1 ${overdue ? "before:bg-danger" : statusAccent[st]}`;
   const body = (
     <div className="min-w-0 flex-1">
       <div className="flex items-start justify-between gap-2">
@@ -33,13 +36,13 @@ export function JobCard({
             {job.job_number} · {job.job_type === "pm" ? "PM visit" : equipmentLabel(job.equipment_type)}
           </div>
         </div>
-        <StatusBadge status={statusOverride ?? job.status} jobType={job.job_type} overdue={overdue} />
+        <StatusBadge status={st} jobType={job.job_type} overdue={overdue} />
       </div>
       {job.job_type === "complaint" && job.problem && <p className="mt-1.5 line-clamp-2 text-sm text-ink">{job.problem}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
         {job.priority === "urgent" && (
           <Pill tone="red">
-            <AlertTriangle className="mr-1 h-3 w-3" /> Urgent
+            <AlertTriangle className="mr-1 h-3 w-3" aria-hidden /> Urgent
           </Pill>
         )}
         {job.status === "on_hold" && job.hold_reason && <Pill tone="amber">{job.hold_reason}</Pill>}
@@ -65,16 +68,18 @@ export function JobCard({
 
   if (selectable) {
     return (
-      <div className={`card flex items-start gap-3 p-3.5 ${selected ? "border-brand bg-brand-tint" : ""}`}>
-        <input type="checkbox" className="mt-1 h-5 w-5 accent-brand" checked={selected} onChange={onToggle} aria-label="Select" />
-        <Link to={to} className="min-w-0 flex-1">
+      <div className={`card ${edge} flex items-start gap-1 py-1 pl-2 pr-3.5 ${selected ? "border-brand bg-brand-tint" : ""}`}>
+        <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+          <input type="checkbox" className="h-5 w-5 accent-brand" checked={selected} onChange={onToggle} aria-label={`Select ${job.job_number}`} />
+        </label>
+        <Link to={to} className="min-w-0 flex-1 py-2.5">
           {body}
         </Link>
       </div>
     );
   }
   return (
-    <Link to={to} className="card block p-3.5 active:bg-brand-tint">
+    <Link to={to} className={`card press ${edge} block py-3.5 pl-4 pr-3.5 hover:shadow-raised`}>
       {body}
     </Link>
   );

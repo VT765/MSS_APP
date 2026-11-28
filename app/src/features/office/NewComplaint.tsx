@@ -7,6 +7,7 @@ import { errorText, must, supabase } from "../../shared/lib/supabase";
 import type { EquipmentType, Job, JobSource, Site } from "../../shared/lib/types";
 import { Page, TopBar } from "../../shared/ui/AppShell";
 import { BranchPicker } from "../masters/BranchPicker";
+import { toast } from "../../shared/ui/toast";
 import { Button, Chips, ErrorBox, Field, Input, Notice, SectionTitle, Textarea, Toggle } from "../../shared/ui/ui";
 
 export default function NewComplaint() {
@@ -49,6 +50,7 @@ export default function NewComplaint() {
         }),
       )) as Job;
       invalidateJobData(qc);
+      toast(`Complaint ${job.job_number} registered${tech ? " and assigned" : ""}`);
       navigate(`/o/jobs/${job.id}`, { replace: true });
     } catch (e) {
       setErr(errorText(e));

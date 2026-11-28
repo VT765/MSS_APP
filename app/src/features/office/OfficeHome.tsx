@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { AlertOctagon, CalendarClock, CalendarDays, CheckCircle2, CircleDot, FileWarning, PauseCircle, Plus } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { useDashboard, useJobs, useTechnicians } from "../../shared/lib/data";
 import { fmtDate, todayIST } from "../../shared/lib/format";
@@ -32,20 +32,27 @@ export default function OfficeHome() {
 
   return (
     <>
-      <TopBar title="Maruti Sales & Service" subtitle={`${fmtDate(today)} · ${me.full_name}`} />
+      <TopBar title="Maruti Sales & Service" subtitle={fmtDate(today)} />
       <Page>
+        <div className="mb-4">
+          <p className="text-sm text-ink-muted">{greeting()},</p>
+          <h2 className="text-xl font-bold text-ink">{me.full_name.split(" ")[0]}</h2>
+        </div>
         {error && <ErrorBox message={errorText(error)} />}
         <div className="grid grid-cols-2 gap-2">
-          <StatCard label="New complaints" value={c?.new_complaints} alert={!!c?.new_complaints} onClick={() => navigate("/o/jobs?f=new")} />
-          <StatCard label="On hold" value={c?.on_hold} alert={!!c?.on_hold} onClick={() => navigate("/o/jobs?f=on_hold")} />
-          <StatCard label="Planned today" value={c?.today_planned} onClick={() => navigate("/o/jobs?f=today")} />
-          <StatCard label="Completed today" value={c?.completed_today} onClick={() => navigate("/o/jobs?f=completed")} />
-          <StatCard label="PM overdue" value={c?.pm_overdue} alert={!!c?.pm_overdue} onClick={() => navigate("/o/pm?w=overdue")} />
-          <StatCard label="PM due this month" value={c?.pm_due_month} onClick={() => navigate("/o/pm?w=month")} />
+          <StatCard label="New complaints" value={c?.new_complaints} alert={!!c?.new_complaints} icon={<CircleDot className="h-5 w-5" />} tone="ink" onClick={() => navigate("/o/jobs?f=new")} />
+          <StatCard label="On hold" value={c?.on_hold} alert={!!c?.on_hold} icon={<PauseCircle className="h-5 w-5" />} tone="warn" onClick={() => navigate("/o/jobs?f=on_hold")} />
+          <StatCard label="Planned today" value={c?.today_planned} icon={<CalendarDays className="h-5 w-5" />} onClick={() => navigate("/o/jobs?f=today")} />
+          <StatCard label="Completed today" value={c?.completed_today} icon={<CheckCircle2 className="h-5 w-5" />} tone="success" onClick={() => navigate("/o/jobs?f=completed")} />
+          <StatCard label="PM overdue" value={c?.pm_overdue} alert={!!c?.pm_overdue} icon={<AlertOctagon className="h-5 w-5" />} tone="danger" onClick={() => navigate("/o/pm?w=overdue")} />
+          <StatCard label="PM due this month" value={c?.pm_due_month} icon={<CalendarClock className="h-5 w-5" />} onClick={() => navigate("/o/pm?w=month")} />
         </div>
         {!!c?.amc_expiring_30d && (
-          <button onClick={() => navigate("/o/amc?f=expiring")} className="mt-2 w-full rounded border border-amber-200 bg-amber-50 p-3 text-left text-sm text-amber-900">
-            <b>{c.amc_expiring_30d}</b> AMC contract{c.amc_expiring_30d > 1 ? "s" : ""} end in the next 30 days. Tap to renew.
+          <button onClick={() => navigate("/o/amc?f=expiring")} className="press mt-2 flex min-h-[52px] w-full items-center gap-3 rounded-lg border border-warn/30 bg-warn-tint p-3 text-left text-sm text-amber-900">
+            <FileWarning className="h-5 w-5 shrink-0 text-warn" aria-hidden />
+            <span>
+              <b>{c.amc_expiring_30d}</b> AMC contract{c.amc_expiring_30d > 1 ? "s" : ""} end in the next 30 days. Tap to renew.
+            </span>
           </button>
         )}
 
@@ -64,10 +71,15 @@ export default function OfficeHome() {
         {board.length === 0 && <EmptyState title="No technicians yet" text="Add technicians in More → Users." />}
         <div className="space-y-2">
           {board.map(({ tech, jobs }) => (
-            <div key={tech.id} className="card p-3">
+            <div key={tech.id} className="card p-3.5">
               <div className="flex items-center justify-between">
-                <div className="font-semibold">{tech.full_name}</div>
-                <div className="text-xs text-ink-muted">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-tint text-sm font-bold text-brand" aria-hidden>
+                    {initials(tech.full_name)}
+                  </span>
+                  <div className="font-semibold">{tech.full_name}</div>
+                </div>
+                <div className="num text-xs font-medium text-ink-muted">
                   {jobs.filter((j) => j.status === "completed").length}/{jobs.length} done
                 </div>
               </div>
@@ -77,7 +89,7 @@ export default function OfficeHome() {
                 <ul className="mt-2 space-y-1.5">
                   {jobs.map((j) => (
                     <li key={j.id}>
-                      <Link to={`/o/jobs/${j.id}`} className="flex items-center justify-between gap-2 text-sm">
+                      <Link to={`/o/jobs/${j.id}`} className="-mx-1.5 flex min-h-[44px] items-center justify-between gap-2 rounded px-1.5 text-sm hover:bg-slate-50 active:bg-brand-tint">
                         <span className="truncate">
                           {j.bank_code} {j.site_name} <span className="text-ink-muted">· {j.job_type === "pm" ? "PM" : "Complaint"}</span>
                         </span>
@@ -95,3 +107,16 @@ export default function OfficeHome() {
     </>
   );
 }
+
+function greeting() {
+  const h = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");

@@ -1,14 +1,14 @@
-import { isValidElement, useEffect, useMemo, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import { AlertCircle, Check, ChevronDown, Loader2, Search, X } from "lucide-react";
+import { isValidElement, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { AlertCircle, Check, ChevronDown, ChevronRight, Info, Loader2, Search, TriangleAlert, X } from "lucide-react";
 import type { JobStatus, JobType } from "../lib/types";
 import { statusLabel } from "../lib/format";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-dark disabled:bg-brand/50",
-  secondary: "border border-brand text-brand bg-white hover:bg-brand-tint disabled:opacity-50",
-  ghost: "text-brand hover:bg-brand-tint disabled:opacity-50",
-  danger: "border border-red-600 text-red-700 bg-white hover:bg-red-50 disabled:opacity-50",
+  primary: "bg-brand text-white shadow-sm hover:bg-brand-600 active:bg-brand-dark disabled:bg-brand/45 disabled:shadow-none",
+  secondary: "border border-brand/30 text-brand bg-white hover:bg-brand-tint active:bg-brand-100 disabled:opacity-50",
+  ghost: "text-brand hover:bg-brand-tint active:bg-brand-100 disabled:opacity-50",
+  danger: "border border-danger/30 text-danger bg-white hover:bg-danger-tint active:bg-red-100 disabled:opacity-50",
 };
 
 export function Button({
@@ -25,8 +25,9 @@ export function Button({
       type="button"
       {...rest}
       disabled={rest.disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded font-semibold transition-colors ${
-        small ? "min-h-[36px] px-3 py-1.5 text-sm" : "min-h-[44px] px-4 py-2.5 text-[15px]"
+      aria-busy={loading || undefined}
+      className={`press inline-flex items-center justify-center gap-2 rounded font-semibold disabled:active:scale-100 ${
+        small ? "min-h-[44px] px-3.5 text-sm" : "min-h-[50px] px-4 text-[15px]"
       } ${variants[variant]} ${full ? "w-full" : ""} ${className}`}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -37,19 +38,46 @@ export function Button({
 
 export function Spinner({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-12 text-ink-muted">
-      <Loader2 className="h-5 w-5 animate-spin" /> {label}
+    <div role="status" className="flex items-center justify-center gap-2 py-12 text-ink-muted">
+      <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> {label}
+    </div>
+  );
+}
+
+/** Grey placeholder shaped like the content that is loading */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return (
+    <div className={`relative overflow-hidden rounded bg-slate-200/70 ${className}`} aria-hidden>
+      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+    </div>
+  );
+}
+
+/** Placeholder list of cards while a list loads (keeps the layout from jumping) */
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="space-y-2.5" role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="card space-y-2.5 p-4">
+          <div className="flex justify-between gap-3">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </div>
+          <Skeleton className="h-3 w-1/3" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      ))}
     </div>
   );
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="flex items-start gap-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+    <div role="alert" className="flex items-start gap-2.5 rounded border border-danger/20 bg-danger-tint p-3 text-sm text-danger">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="flex-1">{message}</div>
       {onRetry && (
-        <button onClick={onRetry} className="font-semibold underline">
+        <button onClick={onRetry} className="-my-2 min-h-[44px] px-2 font-semibold underline">
           Retry
         </button>
       )}
@@ -60,11 +88,12 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 export function Notice({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "warn" }) {
   return (
     <div
-      className={`rounded border p-3 text-sm ${
-        tone === "warn" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-brand-tint bg-brand-tint text-brand"
+      className={`flex items-start gap-2.5 rounded border p-3 text-sm ${
+        tone === "warn" ? "border-warn/25 bg-warn-tint text-amber-900" : "border-brand-100 bg-brand-tint text-brand"
       }`}
     >
-      {children}
+      {tone === "warn" ? <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
+      <div className="flex-1">{children}</div>
     </div>
   );
 }
@@ -72,49 +101,89 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
 export function EmptyState({ icon, title, text, action }: { icon?: ReactNode; title: string; text?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
-      {icon && <div className="mb-3 text-slate-300">{icon}</div>}
+      {icon && <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-brand-tint text-brand/70" aria-hidden>{icon}</div>}
       <p className="font-semibold text-ink">{title}</p>
-      {text && <p className="mt-1 text-sm text-ink-muted">{text}</p>}
+      {text && <p className="mt-1 max-w-xs text-sm text-ink-muted">{text}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-const statusStyle: Record<JobStatus, string> = {
-  new: "border border-ink text-ink bg-white",
-  assigned: "bg-brand-tint text-brand border border-brand-tint",
-  reached: "border border-brand text-brand bg-white",
-  on_hold: "border border-amber-500 text-amber-800 bg-amber-50",
-  resolved: "border border-brand text-brand bg-brand-tint",
-  completed: "bg-brand text-white border border-brand",
-  cancelled: "border border-ink-line text-ink-muted bg-slate-50 line-through",
+// One colour family per status, plus a dot so status never relies on colour alone
+const statusStyle: Record<JobStatus, { box: string; dot: string }> = {
+  new: { box: "border-ink/20 bg-white text-ink", dot: "bg-ink" },
+  assigned: { box: "border-brand-100 bg-brand-tint text-brand", dot: "bg-brand" },
+  reached: { box: "border-brand/30 bg-white text-brand", dot: "bg-brand animate-pulse" },
+  on_hold: { box: "border-warn/30 bg-warn-tint text-amber-900", dot: "bg-warn" },
+  resolved: { box: "border-brand/30 bg-brand-tint text-brand", dot: "bg-brand" },
+  completed: { box: "border-success/25 bg-success-tint text-success", dot: "bg-success" },
+  cancelled: { box: "border-ink-line bg-slate-50 text-ink-muted line-through", dot: "bg-slate-400" },
+};
+
+/** Status colour for the edge of a job card */
+export const statusAccent: Record<JobStatus, string> = {
+  new: "before:bg-ink",
+  assigned: "before:bg-brand",
+  reached: "before:bg-brand",
+  on_hold: "before:bg-warn",
+  resolved: "before:bg-brand",
+  completed: "before:bg-success",
+  cancelled: "before:bg-slate-300",
 };
 
 export function StatusBadge({ status, jobType = "complaint", overdue }: { status: JobStatus; jobType?: JobType; overdue?: boolean }) {
+  const st = overdue ? { box: "border-danger/25 bg-danger-tint text-danger", dot: "bg-danger" } : statusStyle[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusStyle[status]}`}>
-      {overdue && <span className="h-1.5 w-1.5 rounded-full bg-red-600" aria-label="Overdue" />}
-      {statusLabel(status, jobType)}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${st.box}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} aria-hidden />
+      {overdue ? "Overdue" : statusLabel(status, jobType)}
     </span>
   );
 }
 
-export function Pill({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "red" | "blue" | "amber" }) {
+export function Pill({ children, tone = "plain" }: { children: ReactNode; tone?: "plain" | "red" | "blue" | "amber" | "green" }) {
   const t = {
     plain: "border-ink-line text-ink-muted bg-white",
-    red: "border-red-200 text-red-700 bg-red-50",
-    blue: "border-brand-tint text-brand bg-brand-tint",
-    amber: "border-amber-200 text-amber-800 bg-amber-50",
+    red: "border-danger/25 text-danger bg-danger-tint",
+    blue: "border-brand-100 text-brand bg-brand-tint",
+    amber: "border-warn/30 text-amber-900 bg-warn-tint",
+    green: "border-success/25 text-success bg-success-tint",
   }[tone];
   return <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${t}`}>{children}</span>;
 }
 
-export function StatCard({ label, value, alert, onClick }: { label: string; value: number | string | undefined; alert?: boolean; onClick?: () => void }) {
+export function StatCard({
+  label,
+  value,
+  alert,
+  onClick,
+  icon,
+  tone = "brand",
+}: {
+  label: string;
+  value: number | string | undefined;
+  alert?: boolean;
+  onClick?: () => void;
+  icon?: ReactNode;
+  tone?: "brand" | "warn" | "danger" | "success" | "ink";
+}) {
+  const iconTone = {
+    brand: "bg-brand-tint text-brand",
+    warn: "bg-warn-tint text-warn",
+    danger: "bg-danger-tint text-danger",
+    success: "bg-success-tint text-success",
+    ink: "bg-slate-100 text-ink",
+  }[tone];
   return (
-    <button onClick={onClick} className="card relative p-3.5 text-left active:bg-brand-tint">
-      {alert && <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-red-600" />}
-      <div className="text-2xl font-bold text-ink">{value ?? "–"}</div>
-      <div className="mt-0.5 text-xs font-medium text-ink-muted">{label}</div>
+    <button onClick={onClick} className="card press relative flex min-h-[92px] flex-col justify-between p-3.5 text-left hover:shadow-raised">
+      <div className="flex items-start justify-between">
+        {icon && <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconTone}`} aria-hidden>{icon}</span>}
+        {alert && <span className="h-2.5 w-2.5 rounded-full bg-danger ring-4 ring-danger-tint" aria-label="Needs attention" />}
+      </div>
+      <div>
+        <div className="num text-2xl font-bold leading-tight text-ink">{value ?? <Skeleton className="h-7 w-8" />}</div>
+        <div className="text-xs font-medium text-ink-muted">{label}</div>
+      </div>
     </button>
   );
 }
@@ -122,7 +191,7 @@ export function StatCard({ label, value, alert, onClick }: { label: string; valu
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-2 mt-6 flex items-center justify-between first:mt-0">
-      <h2 className="text-base font-semibold text-ink">{children}</h2>
+      <h2 className="text-[13px] font-semibold uppercase tracking-wide text-ink-muted">{children}</h2>
       {action}
     </div>
   );
@@ -138,17 +207,18 @@ export function Chips<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup">
       {options.map((o) => (
         <button
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium ${
-            value === o.value ? "border-brand bg-brand text-white" : "border-ink-line bg-white text-ink"
-          }`}
+          className={`chip ${value === o.value ? "chip-on" : "chip-off"}`}
         >
           {o.label}
-          {o.count != null && <span className="ml-1 opacity-70">{o.count}</span>}
+          {o.count != null && <span className="num opacity-70">{o.count}</span>}
         </button>
       ))}
     </div>
@@ -163,13 +233,13 @@ export function MultiChips({ options, value, onChange }: { options: string[]; va
         const on = value.includes(o);
         return (
           <button
+            type="button"
+            aria-pressed={on}
             key={o}
             onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
-            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm ${
-              on ? "border-brand bg-brand text-white" : "border-ink-line bg-white text-ink"
-            }`}
+            className={`chip ${on ? "chip-on" : "chip-off"}`}
           >
-            {on && <Check className="h-3.5 w-3.5" />}
+            {on && <Check className="h-4 w-4" aria-hidden />}
             {o}
           </button>
         );
@@ -180,7 +250,7 @@ export function MultiChips({ options, value, onChange }: { options: string[]; va
 
 export function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-2 text-sm">
+    <div className="flex justify-between gap-4 py-2.5 text-sm">
       <span className="shrink-0 text-ink-muted">{label}</span>
       <span className="min-w-0 text-right font-medium text-ink">{children}</span>
     </div>
@@ -224,41 +294,64 @@ export function Select({ children, ...p }: SelectHTMLAttributes<HTMLSelectElemen
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <button onClick={() => onChange(!checked)} className="flex w-full items-center justify-between py-2 text-left text-sm">
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex min-h-[48px] w-full items-center justify-between gap-3 text-left text-sm"
+    >
       <span className="font-medium text-ink">{label}</span>
-      <span className={`relative h-6 w-11 rounded-full transition-colors ${checked ? "bg-brand" : "bg-slate-300"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-base ${checked ? "bg-brand" : "bg-slate-300"}`}>
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-base ${checked ? "translate-x-[22px]" : "translate-x-0.5"}`} />
       </span>
     </button>
   );
 }
 
-/** Bottom sheet (phone-style modal) */
+/** Bottom sheet (phone-style modal): slides up, closes on backdrop tap or Escape, focuses its first field */
 export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
+    const opener = document.activeElement as HTMLElement | null;
     document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    window.addEventListener("keydown", onKey);
+    const t = setTimeout(() => {
+      const first = panel.current?.querySelector<HTMLElement>("input, textarea, select");
+      (first ?? panel.current)?.focus({ preventScroll: true });
+    }, 60);
     return () => {
+      clearTimeout(t);
+      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      opener?.focus?.({ preventScroll: true }); // return focus to the button that opened it
     };
   }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-ink/50" onClick={onClose}>
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label={title}
-        className="pb-safe flex max-h-[90dvh] w-full max-w-md flex-col rounded-t-xl bg-white"
+        className="pb-safe flex max-h-[90dvh] w-full max-w-md animate-sheet-in flex-col rounded-t-xl bg-white shadow-raised outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-ink-line px-4 py-3">
-          <h2 className="text-base font-semibold">{title}</h2>
-          <button onClick={onClose} className="-mr-2 rounded p-2 text-ink-muted" aria-label="Close">
+        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
+        <div className="flex items-center justify-between px-4 pb-2 pt-1">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button onClick={onClose} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-slate-100" aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">{children}</div>
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-1">{children}</div>
         {footer && <div className="border-t border-ink-line px-4 py-3">{footer}</div>}
       </div>
     </div>
@@ -295,9 +388,9 @@ export function SearchSelect<T>({
     <div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-        <input className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} />
+        <input type="search" aria-label={placeholder} className="input pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} />
       </div>
-      <div className="mt-2 max-h-64 divide-y divide-ink-line overflow-y-auto rounded border border-ink-line">
+      <div className="mt-2 max-h-72 divide-y divide-ink-line overflow-y-auto rounded border border-ink-line bg-white" role="listbox">
         {shown.length === 0 && <p className="p-3 text-sm text-ink-muted">{emptyText}</p>}
         {shown.map((i) => {
           const k = getKey(i);
@@ -307,13 +400,15 @@ export function SearchSelect<T>({
               type="button"
               key={k}
               onClick={() => onChange(k, i)}
-              className={`flex w-full items-center gap-2 px-3 py-2.5 text-left ${on ? "bg-brand-tint" : "bg-white"}`}
+              role="option"
+              aria-selected={on}
+              className={`flex min-h-[56px] w-full items-center gap-2 px-3 py-2 text-left transition-colors duration-fast active:bg-brand-100 ${on ? "bg-brand-tint" : "bg-white hover:bg-slate-50"}`}
             >
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{getLabel(i)}</div>
                 {getSub && <div className="truncate text-xs text-ink-muted">{getSub(i)}</div>}
               </div>
-              {on && <Check className="h-4 w-4 text-brand" />}
+              {on && <Check className="h-5 w-5 text-brand" aria-hidden />}
             </button>
           );
         })}
@@ -381,7 +476,9 @@ export function ReasonSheet({
             <button
               key={r}
               onClick={() => setPick(pick === r ? "" : r)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${pick === r ? "border-brand bg-brand text-white" : "border-ink-line"}`}
+              type="button"
+              aria-pressed={pick === r}
+              className={`chip ${pick === r ? "chip-on" : "chip-off"}`}
             >
               {r}
             </button>
@@ -398,12 +495,18 @@ export function ReasonSheet({
 
 export function ListRow({ title, sub, right, onClick, muted }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; onClick?: () => void; muted?: boolean }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-brand-tint ${muted ? "opacity-60" : ""}`}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      className={`flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-fast enabled:hover:bg-slate-50 enabled:active:bg-brand-tint disabled:cursor-default ${muted ? "opacity-60" : ""}`}
+    >
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] font-medium text-ink">{title}</div>
         {sub && <div className="truncate text-xs text-ink-muted">{sub}</div>}
       </div>
       {right}
+      {onClick && <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />}
     </button>
   );
 }
