@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { drawLogoMark } from "../../shared/pdf/logoMark";
 import { Download, FileStack, Share2 } from "lucide-react";
 import { useCompany, useRegionalOffices, useBanks } from "../../shared/lib/data";
 import { fmtDate, fmtDateTime, quarterOf, quarterRange, resultLabel, todayIST } from "../../shared/lib/format";
@@ -209,7 +210,8 @@ async function coverPages(
     }
     y -= 22;
   };
-  page.drawText(clean(company), { x: 40, y, size: 16, font: bold, color: brand });
+  drawLogoMark(page, 40, y + 14, 30);
+  page.drawText(clean(company), { x: 82, y, size: 16, font: bold, color: brand });
   y -= 22;
   page.drawText("Quarterly service report pack", { x: 40, y, size: 13, font: bold });
   y -= 18;

@@ -4,6 +4,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFP
 import type { Company, Job, PartUsed, ReportItem, ReportResult } from "../lib/types";
 import { RESULTS, equipmentLabel, fmtDate, fmtDateTime, fmtTime, sourceLabel } from "../lib/format";
 import { readingsText } from "../lib/equipmentSpec";
+import { drawLogoMark } from "./logoMark";
 
 export interface ReportPdfInput {
   company: Company;
@@ -230,6 +231,10 @@ export async function buildReportPdf(i: ReportPdfInput): Promise<Uint8Array> {
     const s = logo.scaleToFit(56, 56);
     w.page.drawImage(logo, { x: w.m, y: top - s.height, width: s.width, height: s.height });
     textX = w.m + s.width + 12;
+  } else {
+    // no logo uploaded in Company details: use the app's own mark
+    drawLogoMark(w.page, w.m, top - 4, 38);
+    textX = w.m + 38 + 12;
   }
   w.page.drawText(safe(i.company.name), { x: textX, y: top - 18, size: 16, font: bold, color: BRAND });
   const contact = [i.company.address, i.company.phone && `Ph: ${i.company.phone}`, i.company.email].filter(Boolean).join("  |  ");
