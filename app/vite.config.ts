@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["icons/icon.svg", "icons/apple-touch-icon.png"],
       manifest: {
-        name: "Maruti Service",
+        name: "Maruti Sales & Service",
         short_name: "Maruti",
         description: "Service visits, PM and signed reports for bank branches and ATMs",
         theme_color: "#1E3A8A",

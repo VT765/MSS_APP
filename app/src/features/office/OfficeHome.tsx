@@ -32,7 +32,7 @@ export default function OfficeHome() {
 
   return (
     <>
-      <TopBar title="Maruti Service" subtitle={`${fmtDate(today)} · ${me.full_name}`} />
+      <TopBar title="Maruti Sales & Service" subtitle={`${fmtDate(today)} · ${me.full_name}`} />
       <Page>
         {error && <ErrorBox message={errorText(error)} />}
         <div className="grid grid-cols-2 gap-2">

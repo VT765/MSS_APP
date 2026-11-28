@@ -27,8 +27,8 @@ export default function Login() {
   return (
     <div className="pt-safe mx-auto flex min-h-[100dvh] max-w-md flex-col px-6">
       <div className="mt-16 flex flex-col items-center text-center">
-        <img src="/icons/icon.svg" alt="" className="h-16 w-16" />
-        <h1 className="mt-4 text-2xl font-bold">Maruti Service</h1>
+        <img src="/icons/logo-mark.svg" alt="Maruti Sales & Service logo" className="login-logo h-20 w-auto" />
+        <h1 className="mt-4 text-2xl font-bold">Maruti Sales &amp; Service</h1>
         <p className="mt-1 text-sm text-ink-muted">One login for office, admin and technicians</p>
       </div>
 

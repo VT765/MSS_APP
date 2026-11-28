@@ -47,3 +47,23 @@
     background: white;
   }
 }
+
+/* Login logo: quick, gentle entrance after the splash */
+.login-logo {
+  animation: login-logo-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes login-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-logo {
+    animation: none;
+  }
+}
