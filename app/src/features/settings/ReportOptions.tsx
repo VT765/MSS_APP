@@ -27,12 +27,32 @@ const CATS: { value: OptionCategory; label: string; help: string }[] = [
   {
     value: "make",
     label: "Makes",
-    help: "Brand suggestions when typing the make of a unit.",
+    help: "Brands in the Make list of each unit.",
+  },
+  {
+    value: "capacity",
+    label: "Capacity",
+    help: "Sizes in the Capacity list (Ton, kVA, Ah) for each kind of equipment.",
+  },
+  {
+    value: "location",
+    label: "Locations",
+    help: "Where a unit is at the branch: cabin, server room, ATM room…",
   },
   {
     value: "condition",
     label: "Condition",
     help: "Condition of the unit after service.",
+  },
+  {
+    value: "remark",
+    label: "Remarks",
+    help: "Ready sentences the technician can add to the report's remarks in one tap.",
+  },
+  {
+    value: "designation",
+    label: "Designations",
+    help: "Designation of the bank person who signs the report.",
   },
   {
     value: "hold_reason",
@@ -54,7 +74,7 @@ export default function ReportOptionsPage() {
   const [edit, setEdit] = useState<Partial<ReportOption> | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const perEquipment = !["hold_reason", "cancel_reason", "condition"].includes(cat);
+  const perEquipment = !["hold_reason", "cancel_reason", "condition", "location", "remark", "designation"].includes(cat);
 
   const rows = (data ?? [])
     .filter((o) => o.category === cat && (!perEquipment || eq === "all" || o.equipment_type === eq || !o.equipment_type))

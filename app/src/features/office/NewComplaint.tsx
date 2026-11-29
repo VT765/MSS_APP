@@ -36,7 +36,11 @@ export default function NewComplaint() {
   });
   const sameEquipment = (openAtSite ?? []).filter((j) => j.equipment_type === equipment);
 
-  const quick = (options ?? []).filter((o) => o.is_active && o.category === "fault" && o.equipment_type === equipment).map((o) => o.label);
+  // the most common faults only (list order is set by the admin): keeps the screen short
+  const quick = (options ?? [])
+    .filter((o) => o.is_active && o.category === "fault" && o.equipment_type === equipment)
+    .map((o) => o.label)
+    .slice(0, 8);
 
   async function submit() {
     if (!site) return setErr("Tap a branch in the list to select it.");

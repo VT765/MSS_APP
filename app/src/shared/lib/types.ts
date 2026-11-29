@@ -8,7 +8,18 @@ export type JobStatus = "new" | "assigned" | "reached" | "on_hold" | "resolved" 
 export type JobSource = "call" | "whatsapp" | "email" | "visit" | "other";
 export type Priority = "normal" | "urgent";
 export type ReportResult = "fixed" | "partially_fixed" | "not_fixed" | "needs_part";
-export type OptionCategory = "make" | "fault" | "work_done" | "part" | "condition" | "hold_reason" | "cancel_reason";
+export type OptionCategory =
+  | "make"
+  | "fault"
+  | "work_done"
+  | "part"
+  | "condition"
+  | "hold_reason"
+  | "cancel_reason"
+  | "capacity"
+  | "location"
+  | "remark"
+  | "designation";
 
 export interface Company {
   id: string;

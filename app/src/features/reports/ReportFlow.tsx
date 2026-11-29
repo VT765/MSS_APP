@@ -13,6 +13,7 @@ import { enqueue, saveBlob, usePendingFor } from "../../shared/offline/outbox";
 import { buildReportPdf, reportSummary, type ReportPdfInput } from "../../shared/pdf/reportPdf";
 import { Page, Steps, StickyActions, TopBar } from "../../shared/ui/AppShell";
 import { Button, Chips, ErrorBox, Field, Input, MultiChips, Notice, Pill, SectionTitle, Select, Spinner, Textarea } from "../../shared/ui/ui";
+import { ChipPicker, PickField, PickSheet } from "../../shared/ui/pick";
 import { EQUIPMENT_SPEC, readingsText } from "../../shared/lib/equipmentSpec";
 import { SignaturePad, type SignaturePadHandle } from "./SignaturePad";
 import { localPdfKey, reportFileName } from "./reportFiles";
@@ -21,6 +22,7 @@ import { effectiveStatus } from "../jobs/actions";
 
 type Step = "form" | "review" | "sign" | "done";
 const STEP_LABELS = ["Fill details", "Check", "Sign"];
+// used until the admin's Designation list has entries
 const DESIGNATIONS = ["Branch Manager", "Deputy Branch Manager", "Branch Head", "Officer", "Cashier"];
 const MAX_UNITS = 30;
 
@@ -158,6 +160,13 @@ function ReportFlowInner({ job }: { job: Job }) {
     setGroups((groups ?? []).map((g) => (g.type === type ? { ...g, units } : g)));
   };
 
+  const remarkOptions = optionsFor(options, "remark");
+  const designationOptions = (() => {
+    const list = optionsFor(options, "designation");
+    const base = list.length ? list : DESIGNATIONS;
+    return designation && !base.includes(designation) ? [...base, designation] : base;
+  })();
+  const [remarkPicker, setRemarkPicker] = useState(false);
   const partOptions = useMemo(() => [...new Set(items.flatMap((it) => optionsFor(options, "part", it.equipment_type)))], [items, options]);
 
   const pdfInput = (signaturePng: Uint8Array, signedAt: string, pos: { lat: number; lng: number } | null): ReportPdfInput => ({
@@ -433,6 +442,24 @@ function ReportFlowInner({ job }: { job: Job }) {
         <Field label="Remarks (optional)">
           <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Anything the bank should know" />
         </Field>
+        {remarkOptions.length > 0 && (
+          <Button small variant="secondary" onClick={() => setRemarkPicker(true)}>
+            <Plus className="h-4 w-4" aria-hidden /> Add a ready remark
+          </Button>
+        )}
+        {remarkPicker && (
+          <PickSheet
+            title="Add a ready remark"
+            options={remarkOptions.filter((r) => !remarks.includes(r))}
+            allowCustom={false}
+            clearable={false}
+            onClose={() => setRemarkPicker(false)}
+            onPick={(r) => {
+              setRemarks((x) => (x.trim() ? `${x.trim()} ${r}` : r));
+              setRemarkPicker(false);
+            }}
+          />
+        )}
 
         <SectionTitle>Signing by</SectionTitle>
         <div className="space-y-3">
@@ -444,7 +471,7 @@ function ReportFlowInner({ job }: { job: Job }) {
               Designation <span className="font-normal text-ink-muted">(optional)</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {DESIGNATIONS.map((d) => (
+              {designationOptions.map((d) => (
                 <button
                   type="button"
                   key={d}
@@ -597,6 +624,9 @@ function UnitCard({
   const faults = optionsFor(options, "fault", type);
   const work = optionsFor(options, "work_done", type);
   const conditions = optionsFor(options, "condition", type);
+  const capacityList = optionsFor(options, "capacity", type);
+  const capacities = capacityList.length ? capacityList : spec.capacityOptions;
+  const locations = optionsFor(options, "location", type);
   const [otherFault, setOtherFault] = useState("");
   const [otherWork, setOtherWork] = useState("");
   const set = (p: Partial<ReportItem>) => onChange({ ...unit, ...p });
@@ -624,32 +654,33 @@ function UnitCard({
             </Button>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <div>
-              <Input list={`makes-${type}`} value={unit.make ?? ""} onChange={(e) => set({ make: e.target.value })} placeholder="Make" aria-label="Make" />
-              <datalist id={`makes-${type}`}>
-                {makes.map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
-            </div>
-            <Input value={unit.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder="Model" aria-label="Model" />
-            {spec.capacityOptions.length > 0 && (
-              <div>
-                <Input list={`cap-${type}`} value={unit.capacity ?? ""} onChange={(e) => set({ capacity: e.target.value })} placeholder="Capacity" aria-label="Capacity" />
-                <datalist id={`cap-${type}`}>
-                  {spec.capacityOptions.map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-              </div>
+            <PickField value={unit.make ?? ""} onChange={(v) => set({ make: v })} options={makes} placeholder="Make" title={`${equipmentLabel(type)} make`} />
+            {capacities.length > 0 ? (
+              <PickField value={unit.capacity ?? ""} onChange={(v) => set({ capacity: v })} options={capacities} placeholder="Capacity" title={`${equipmentLabel(type)} capacity`} />
+            ) : (
+              <Input value={unit.capacity ?? ""} onChange={(e) => set({ capacity: e.target.value })} placeholder="Capacity" aria-label="Capacity" />
             )}
+            <Input value={unit.model ?? ""} onChange={(e) => set({ model: e.target.value })} placeholder="Model" aria-label="Model" />
             <Input value={unit.serial_no ?? ""} onChange={(e) => set({ serial_no: e.target.value })} placeholder="Serial no." aria-label="Serial number" />
           </div>
 
           {spec.fields.length > 0 && (
             <div className="grid grid-cols-2 gap-2">
               {spec.fields.map((f) =>
-                f.kind === "select" ? (
+                f.kind === "pick" ? (
+                  <div key={f.key} className="col-span-2 text-xs text-ink-muted">
+                    {f.label}
+                    <div className="mt-1">
+                      <PickField
+                        value={unit.readings?.[f.key] ?? ""}
+                        onChange={(v) => setReading(f.key, v)}
+                        options={f.list === "location" ? locations : []}
+                        placeholder="Choose"
+                        title={f.label}
+                      />
+                    </div>
+                  </div>
+                ) : f.kind === "select" ? (
                   <label key={f.key} className="block text-xs text-ink-muted">
                     {f.label}
                     <Select value={unit.readings?.[f.key] ?? ""} onChange={(e) => setReading(f.key, e.target.value)} className="mt-1 py-2">
@@ -677,7 +708,7 @@ function UnitCard({
 
           <div>
             <div className="label">Fault found</div>
-            <MultiChips options={[...new Set([...faults, ...unit.faults])]} value={unit.faults} onChange={(v) => set({ faults: v })} />
+            <ChipPicker options={[...new Set([...faults, ...unit.faults])]} value={unit.faults} onChange={(v) => set({ faults: v })} />
             <AddOther value={otherFault} setValue={setOtherFault} onAdd={(v) => set({ faults: [...unit.faults, v] })} />
           </div>
           <div>
@@ -685,7 +716,7 @@ function UnitCard({
               Work done <span className="text-danger">*</span>
               {missing && <span className="ml-1 font-normal">– choose at least one</span>}
             </div>
-            <MultiChips options={[...new Set([...work, ...unit.work_done])]} value={unit.work_done} onChange={(v) => set({ work_done: v })} />
+            <ChipPicker options={[...new Set([...work, ...unit.work_done])]} value={unit.work_done} onChange={(v) => set({ work_done: v })} />
             <AddOther value={otherWork} setValue={setOtherWork} onAdd={(v) => set({ work_done: [...unit.work_done, v] })} />
           </div>
           <div>
@@ -734,19 +765,11 @@ function PartsEditor({ parts, options, onChange }: { parts: PartUsed[]; options:
   const has = (n: string) => parts.some((p) => p.name === n);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {options.map((o) => (
-          <button
-            type="button"
-            key={o}
-            aria-pressed={has(o)}
-            onClick={() => onChange(has(o) ? parts.filter((p) => p.name !== o) : [...parts, { name: o, qty: 1 }])}
-            className={`chip ${has(o) ? "chip-on" : "chip-off"}`}
-          >
-            {o}
-          </button>
-        ))}
-      </div>
+      <ChipPicker
+        options={[...new Set([...options, ...parts.map((p) => p.name)])]}
+        value={parts.map((p) => p.name)}
+        onChange={(names) => onChange(names.map((n) => parts.find((p) => p.name === n) ?? { name: n, qty: 1 }))}
+      />
       <AddOther value={custom} setValue={setCustom} onAdd={(v) => !has(v) && onChange([...parts, { name: v, qty: 1 }])} />
       {parts.length === 0 && <p className="text-sm text-ink-muted">No parts replaced.</p>}
       {parts.map((p) => (
