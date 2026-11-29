@@ -253,12 +253,3 @@ export interface QuarterlyPack {
   generated_at: string;
 }
 
-export interface ActivityRow {
-  id: number;
-  actor_id: string | null;
-  entity: string;
-  entity_id: string | null;
-  action: string;
-  changes: Record<string, unknown> | null;
-  created_at: string;
-}

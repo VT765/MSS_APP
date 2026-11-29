@@ -5,7 +5,7 @@ One installable app for every role. Login is a simple **ID + password**; the scr
 | Role | Screens |
 | --- | --- |
 | Office / Admin | Home (counts, needs attention, today by technician) · Jobs (search, filters, Excel export) · New complaint · PM planner (pick visits by area → assign technician + day) · AMC (add, edit, renew) · More |
-| Admin only (in More) | Users & roles · Report dropdowns · Company details + logo · Activity log · Branch import |
+| Admin only (in More) | Users & roles · Report dropdowns · Company details + logo · Branch import |
 | Technician | Today · Job (Reached → On hold / Resolved → report) · Report form → BM signs on phone → PDF → Share on WhatsApp · History · Profile (sync status) |
 
 Stack: React 18 + Vite + TypeScript + Tailwind, TanStack Query, Supabase JS, pdf-lib, vite-plugin-pwa.

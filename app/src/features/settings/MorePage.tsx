@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Activity, Building2, ChevronRight, FileStack, Landmark, ListChecks, LogOut, Settings, User, Users, type LucideIcon } from "lucide-react";
+import { Building2, ChevronRight, FileStack, Landmark, ListChecks, LogOut, Settings, User, Users, type LucideIcon } from "lucide-react";
 import { useAuth, useMe } from "../../shared/lib/auth";
 import { roleLabel } from "../../shared/lib/format";
 import { Page, TopBar } from "../../shared/ui/AppShell";
@@ -16,7 +16,6 @@ export default function MorePage() {
     { to: "/o/more/users", label: "Users & roles", sub: "Technicians, office staff, passwords", icon: Users, adminOnly: true },
     { to: "/o/more/options", label: "Report dropdowns", sub: "Faults, work done, parts, reasons", icon: ListChecks, adminOnly: true },
     { to: "/o/more/company", label: "Company details", sub: "Logo, address, GSTIN on reports", icon: Settings, adminOnly: true },
-    { to: "/o/more/activity", label: "Activity log", sub: "Who changed what", icon: Activity, adminOnly: true },
     { to: "/o/more/profile", label: "My profile", sub: "Light / dark mode, sync status, sign out", icon: User },
   ];
   return (

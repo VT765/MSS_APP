@@ -19,7 +19,6 @@ import BanksPage from "../features/masters/Banks";
 import UsersPage from "../features/users/UsersPage";
 import ReportOptionsPage from "../features/settings/ReportOptions";
 import CompanySettings from "../features/settings/CompanySettings";
-import ActivityLog from "../features/settings/ActivityLog";
 import ProfilePage from "../features/settings/ProfilePage";
 import TechToday, { TechHistory } from "../features/tech/TechToday";
 // PDF-heavy screens load only when opened
@@ -92,7 +91,6 @@ export default function App() {
         {admin && <Route path="/o/more/users" element={<UsersPage />} />}
         {admin && <Route path="/o/more/options" element={<ReportOptionsPage />} />}
         {admin && <Route path="/o/more/company" element={<CompanySettings />} />}
-        {admin && <Route path="/o/more/activity" element={<ActivityLog />} />}
         <Route path="*" element={<Navigate to="/o" replace />} />
       </Routes>
       </Suspense>
