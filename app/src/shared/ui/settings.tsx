@@ -83,6 +83,7 @@ export function MenuRow({
   danger,
   muted,
   chevron = true,
+  wrap,
 }: {
   icon?: LucideIcon;
   tone?: Tone;
@@ -94,13 +95,14 @@ export function MenuRow({
   danger?: boolean;
   muted?: boolean;
   chevron?: boolean;
+  wrap?: boolean; // let a long subtitle use several lines
 }) {
   const body = (
     <>
       {lead ?? (icon && <IconTile icon={icon} tone={danger ? "red" : tone} />)}
       <span className={`min-w-0 flex-1 ${muted ? "opacity-60" : ""}`}>
         <span className={`block truncate text-[15px] font-medium ${danger ? "text-danger" : "text-ink"}`}>{title}</span>
-        {sub && <span className="block truncate text-xs text-ink-muted">{sub}</span>}
+        {sub && <span className={`block text-xs text-ink-muted ${wrap ? "mt-0.5 leading-snug" : "truncate"}`}>{sub}</span>}
       </span>
       {right}
       {onClick && chevron && <ChevronRight className="h-4 w-4 shrink-0 text-faint" aria-hidden />}

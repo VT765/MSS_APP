@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, FileStack, Landmark, ListChecks, LogOut, Users } from "lucide-react";
+import { Building2, FileStack, Landmark, ListChecks, LogOut, ShieldCheck, Users } from "lucide-react";
 import { useAuth, useMe } from "../../shared/lib/auth";
 import { roleLabel } from "../../shared/lib/format";
 import { Page, TopBar } from "../../shared/ui/AppShell";
@@ -49,6 +49,7 @@ export default function MorePage() {
         )}
 
         <Group>
+          <MenuRow icon={ShieldCheck} tone="slate" title="Privacy & data" sub="What the app keeps and who sees it" onClick={() => navigate("/o/more/privacy")} />
           <MenuRow icon={LogOut} danger title="Sign out" onClick={() => setConfirmOut(true)} chevron={false} />
         </Group>
         <p className="mt-4 text-center text-xs text-ink-muted">Maruti Sales &amp; Service · App version 1.0</p>

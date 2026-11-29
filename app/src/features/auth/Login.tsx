@@ -79,6 +79,12 @@ export default function Login() {
           Login
         </Button>
         <p className="text-center text-sm text-ink-muted">Forgot password? Ask the office to reset it.</p>
+        <p className="text-center text-xs text-ink-muted">
+          No cookies or tracking.{" "}
+          <a href="/privacy" className="font-semibold text-accent underline">
+            Privacy &amp; data
+          </a>
+        </p>
       </form>
     </div>
   );

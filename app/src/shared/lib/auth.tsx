@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { disablePush } from "./push";
 import type { Session } from "@supabase/supabase-js";
 import { get, set, del } from "idb-keyval";
 import { loginEmail, supabase } from "./supabase";
@@ -69,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    // this person's job alerts stop on this phone once they sign out
+    await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
     await supabase.auth.signOut();
     setProfile(null);
   }, []);

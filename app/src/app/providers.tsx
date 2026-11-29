@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { clearAllDrafts } from "../features/reports/reportDraft";
+import { resyncPush } from "../shared/lib/push";
 import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
@@ -58,6 +59,7 @@ function SessionEffects() {
       return;
     }
     startOutbox();
+    void resyncPush();
     const off = onSynced(() => invalidateJobData(qc));
     return () => {
       off();

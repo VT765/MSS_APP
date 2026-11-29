@@ -237,4 +237,33 @@ select t.check((select count(*) from storage.objects where bucket_id = 'company-
 reset role;
 select t.check((select file_size_limit from storage.buckets where id = 'job-files') = 10485760, 'uploads limited to 10 MB');
 
+-- ---------- Phone notifications ----------
+\set fcm 'https://fcm.googleapis.com/fcm/send/abc123'
+\set keyp 'BKxV2mI6aGq8B9pYp3m3V8bQm1yJ0x9Wq2n7c5f1k8r4t6u0w3z2y1x0v9u8t7s6r5q4p3o2n1m0l9k8j7i6h5g4'
+set role authenticated;
+select t.login(:'tech1');
+select public.save_push_subscription(:'fcm', :'keyp', 'authsecret123456', 'Android');
+select t.expect_error($$select public.save_push_subscription('https://evil.example/hook', 'BKxV2mI6aGq8B9pYp3m3V8bQm1yJ0x9Wq2n7c5f1k8r4t6u0w3z2y1x0v9u8t', 'authsecret123456')$$, 'only real push services accepted');
+select t.expect_error('select count(*) from public.push_subscriptions', 'phones list not readable by users');
+select t.login(:'office');
+select public.save_push_subscription(:'fcm', :'keyp', 'authsecret123456', 'Android');
+select public.remove_push_subscription('https://fcm.googleapis.com/fcm/send/other');
+reset role;
+select t.check((select user_id from public.push_subscriptions where endpoint = :'fcm') = :'office'::uuid, 'a phone belongs to whoever signed in on it last');
+select t.check((select count(*) from public.push_subscriptions) = 1, 'one row per phone');
+set role authenticated;
+select t.login(:'tech1');
+select public.remove_push_subscription(:'fcm');
+reset role;
+select t.check((select count(*) from public.push_subscriptions) = 1, 'cannot remove someone else''s phone');
+set role authenticated;
+select t.login(:'office');
+select public.remove_push_subscription(:'fcm');
+reset role;
+select t.check((select count(*) from public.push_subscriptions) = 0, 'owner removes own phone');
+set role authenticated;
+select t.login(:'tech1');
+select t.expect_error('select public._job_event_push()', 'notification trigger not callable');
+reset role;
+
 select 'All backend tests passed.';

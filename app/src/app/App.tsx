@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect } from "react";
 import { hideSplash } from "./splash";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { BriefcaseBusiness, CalendarCheck, ClipboardList, FileSignature, History, Home, Menu, User } from "lucide-react";
 import { useAuth } from "../shared/lib/auth";
 import { useLiveJobs } from "../shared/lib/data";
@@ -19,6 +19,7 @@ import UsersPage from "../features/users/UsersPage";
 import ReportOptionsPage from "../features/settings/ReportOptions";
 import CompanySettings from "../features/settings/CompanySettings";
 import ProfilePage from "../features/settings/ProfilePage";
+import PrivacyPage from "../features/settings/PrivacyPage";
 import TechToday, { TechHistory } from "../features/tech/TechToday";
 // PDF-heavy screens load only when opened
 const ReportFlow = lazy(() => import("../features/reports/ReportFlow"));
@@ -40,13 +41,14 @@ const TECH_NAV: NavItem[] = [
 
 export default function App() {
   const { session, profile, loading } = useAuth();
+  const { pathname } = useLocation();
   useLiveJobs(!!profile);
   useEffect(() => {
     if (!loading) hideSplash();
   }, [loading]);
 
   if (loading) return null; // the splash screen is showing
-  if (!session) return <Login />;
+  if (!session) return pathname === "/privacy" ? <PrivacyPage back="/" /> : <Login />;
   if (!profile || !profile.is_active) return <NoAccess />;
 
   if (profile.role === "technician") {
@@ -57,6 +59,7 @@ export default function App() {
           <Route path="/t" element={<TechToday />} />
           <Route path="/t/history" element={<TechHistory />} />
           <Route path="/t/profile" element={<ProfilePage />} />
+          <Route path="/t/privacy" element={<PrivacyPage />} />
           <Route path="/t/jobs/:id" element={<JobDetail />} />
           <Route path="/t/jobs/:id/report" element={<ReportFlow />} />
           <Route path="*" element={<Navigate to="/t" replace />} />
@@ -87,6 +90,7 @@ export default function App() {
         <Route path="/o/more/banks" element={<Navigate to="/o/more/branches" replace />} />
         <Route path="/o/more/quarterly" element={<QuarterlyPacks />} />
         <Route path="/o/more/profile" element={<ProfilePage />} />
+        <Route path="/o/more/privacy" element={<PrivacyPage />} />
         {admin && <Route path="/o/more/users" element={<UsersPage />} />}
         {admin && <Route path="/o/more/options" element={<ReportOptionsPage />} />}
         {admin && <Route path="/o/more/company" element={<CompanySettings />} />}

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { PushPrompt } from "../../shared/ui/PushSettings";
 import { useNavigate } from "react-router-dom";
 import { AlertOctagon, CalendarClock, CalendarDays, CheckCircle2, CircleDot, FileWarning, PauseCircle, Plus } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
@@ -55,6 +56,9 @@ export default function OfficeHome() {
           </button>
         )}
 
+        <div className="mt-3">
+          <PushPrompt />
+        </div>
         <SectionTitle>Needs attention</SectionTitle>
         {needs.length === 0 ? (
           <p className="text-sm text-ink-muted">Nothing waiting. New complaints and jobs on hold show here.</p>

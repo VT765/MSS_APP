@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PushPrompt } from "../../shared/ui/PushSettings";
 import { Link } from "react-router-dom";
 import { AlertTriangle, BriefcaseBusiness, ChevronRight, History, MapPin, Navigation, Phone } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
@@ -61,6 +62,7 @@ export default function TechToday() {
               <Count n={later.length} label="Coming up" />
               <Count n={doneCount} label="Done today" />
             </div>
+            <PushPrompt />
             {now.length === 0 ? (
               <EmptyState icon={<BriefcaseBusiness className="h-8 w-8" />} title="No jobs for today" text="New jobs from the office appear here instantly." />
             ) : (

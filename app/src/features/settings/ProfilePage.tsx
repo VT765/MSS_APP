@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { PushSettings } from "../../shared/ui/PushSettings";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -16,6 +18,7 @@ import {
   Sun,
   Trash2,
   UserRound,
+  ShieldCheck,
 } from "lucide-react";
 import { setThemePref, useThemePref, type ThemePref } from "../../shared/lib/theme";
 import { useAuth, useMe } from "../../shared/lib/auth";
@@ -30,6 +33,7 @@ import { toast } from "../../shared/ui/toast";
 
 export default function ProfilePage() {
   const me = useMe();
+  const navigate = useNavigate();
   const { signOut } = useAuth();
   const online = useOnline();
   const { items, syncing } = useOutbox();
@@ -69,6 +73,8 @@ export default function ProfilePage() {
             <ChangePasswordSheet open={security === "password"} onClose={() => setSecurity(null)} />
           </>
         )}
+
+        <PushSettings />
 
         <Group title="Appearance">
           <ThemePicker />
@@ -121,6 +127,13 @@ export default function ProfilePage() {
         </Group>
 
         <Group>
+          <MenuRow
+            icon={ShieldCheck}
+            tone="slate"
+            title="Privacy & data"
+            sub="What the app keeps and who sees it"
+            onClick={() => navigate(me.role === "technician" ? "/t/privacy" : "/o/more/privacy")}
+          />
           <MenuRow icon={LogOut} danger title="Sign out" onClick={() => setConfirmOut(true)} chevron={false} />
         </Group>
         <p className="mt-4 text-center text-xs text-ink-muted">Maruti Sales &amp; Service · App version 1.0</p>

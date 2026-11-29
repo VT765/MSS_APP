@@ -32,6 +32,8 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Never cache Supabase API calls; data must always be live
         runtimeCaching: [],
+        // phone notifications (push + tap to open the job)
+        importScripts: ["/push-sw.js"],
       },
     }),
   ],
