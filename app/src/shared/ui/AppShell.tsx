@@ -114,3 +114,29 @@ export function Fab({ onClick, icon: Icon, label }: { onClick: () => void; icon:
     </button>
   );
 }
+
+/** Main action pinned just above the bottom navigation while the page scrolls.
+ *  Place it as the last child of <Page> so it can stick for the whole page. */
+export function StickyActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-[calc(60px+env(safe-area-inset-bottom))] z-10 -mx-4 !mt-4 space-y-2 border-t border-ink-line/70 bg-canvas/95 px-4 pb-3 pt-3 backdrop-blur">
+      {children}
+    </div>
+  );
+}
+
+/** "1 Fill · 2 Check · 3 Sign" progress for multi-step forms */
+export function Steps({ steps, current }: { steps: string[]; current: number }) {
+  return (
+    <ol className="flex items-center gap-2 px-4 pb-1 pt-3" aria-label={`Step ${current + 1} of ${steps.length}: ${steps[current]}`}>
+      {steps.map((label, i) => (
+        <li key={label} className="flex flex-1 flex-col gap-1.5" aria-current={i === current ? "step" : undefined}>
+          <span className={`h-1.5 rounded-full transition-colors duration-base ${i <= current ? "bg-accent" : "bg-muted-strong"}`} aria-hidden />
+          <span className={`text-[11px] font-semibold ${i === current ? "text-ink" : "text-ink-muted"}`}>
+            {i + 1}. {label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}

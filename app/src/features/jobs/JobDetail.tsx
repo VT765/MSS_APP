@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Camera, FileText, MapPin, Navigation, Pencil, Phone, Share2, UserPlus } from "lucide-react";
+import { Camera, FileText, MapPin, Navigation, Pause, Pencil, Phone, Share2, UserPlus, X } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { useAttachments, useJob, useJobEvents, useJobReports, usePeople, useReportOptions, useTechnicians } from "../../shared/lib/data";
 import { EQUIPMENT, SOURCES, equipmentLabel, fmtDate, fmtDateTime, isPmOverdue, mapsLink, resultLabel, sourceLabel, telLink, todayIST } from "../../shared/lib/format";
@@ -9,8 +9,8 @@ import { shareFile } from "../../shared/lib/device";
 import { PdfViewer } from "../../shared/ui/PdfViewer";
 import type { Job } from "../../shared/lib/types";
 import { usePendingFor } from "../../shared/offline/outbox";
-import { Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, ErrorBox, Field, InfoRow, Input, Notice, Pill, ReasonSheet, SearchSelect, SectionTitle, Select, Sheet, Spinner, StatusBadge, Textarea } from "../../shared/ui/ui";
+import { Page, StickyActions, TopBar } from "../../shared/ui/AppShell";
+import { Button, buttonClass, ErrorBox, Field, InfoRow, Input, Notice, Pill, ReasonSheet, SearchSelect, SectionTitle, Select, Sheet, Spinner, StatusBadge, Textarea } from "../../shared/ui/ui";
 import { addPhoto, effectiveStatus, markReached, markResolved, putOnHold, useOfficeActions } from "./actions";
 import { Timeline } from "./Timeline";
 import { getReportPdf, reportFileName } from "../reports/reportFiles";
@@ -89,7 +89,7 @@ export default function JobDetail() {
           {job.completed_at && <InfoRow label="Completed">{fmtDateTime(job.completed_at)}</InfoRow>}
         </div>
 
-        {isTech ? <TechActions job={job} status={status} /> : <OfficeActions job={job} status={status} />}
+        {!isTech && <OfficeActions job={job} status={status} />}
 
         {(reports?.length ?? 0) > 0 && (
           <>
@@ -106,6 +106,9 @@ export default function JobDetail() {
 
         <SectionTitle>History</SectionTitle>
         <Timeline events={events ?? []} people={people} pending={pending} />
+
+        {/* last child, so the technician's next step stays in reach while scrolling */}
+        {isTech && <TechActions job={job} status={status} />}
       </Page>
     </>
   );
@@ -129,17 +132,13 @@ function SiteCard({ job }: { job: Job }) {
       {job.bm_name && <div className="mt-1 text-sm text-ink-muted">BM: {job.bm_name}</div>}
       <div className="mt-3 flex gap-2">
         {map && (
-          <a href={map} target="_blank" rel="noreferrer" className="flex-1">
-            <Button variant="secondary" small full>
-              <Navigation className="h-4 w-4" /> Directions
-            </Button>
+          <a href={map} target="_blank" rel="noreferrer" className={`${buttonClass("secondary", { small: true })} flex-1`}>
+            <Navigation className="h-4 w-4" aria-hidden /> Directions
           </a>
         )}
         {(job.bm_phone || job.site_phone) && (
-          <a href={telLink(job.bm_phone ?? job.site_phone)!} className="flex-1">
-            <Button variant="secondary" small full>
-              <Phone className="h-4 w-4" /> Call {job.bm_phone ? "BM" : "branch"}
-            </Button>
+          <a href={telLink(job.bm_phone ?? job.site_phone)!} className={`${buttonClass("secondary", { small: true })} flex-1`}>
+            <Phone className="h-4 w-4" aria-hidden /> Call {job.bm_phone ? "BM" : "branch"}
           </a>
         )}
       </div>
@@ -169,33 +168,43 @@ function TechActions({ job, status }: { job: Job; status: Job["status"] }) {
     }
   };
 
+  const canHold = status === "assigned" || status === "reached";
+  const canResolve = status === "reached";
+  if (!["assigned", "on_hold", "reached", "resolved"].includes(status)) return null;
+
   return (
-    <div className="space-y-2">
-      {err && <ErrorBox message={err} />}
-      {(status === "assigned" || status === "on_hold") && (
-        <Button full loading={busy} onClick={() => run(() => markReached(job))}>
-          <MapPin className="h-5 w-5" /> {status === "on_hold" ? "Back at site – Reached" : "Reached site"}
-        </Button>
-      )}
-      {(status === "reached" || status === "resolved") && (
-        <Button full onClick={() => navigate(`report`)}>
-          <FileText className="h-5 w-5" /> Work done – Make report
-        </Button>
-      )}
-      {status === "reached" && (
-        <Button full variant="secondary" onClick={() => setResolve(true)}>
-          Mark resolved (report later)
-        </Button>
-      )}
-      {(status === "assigned" || status === "reached") && (
-        <Button full variant="ghost" onClick={() => setHold(true)}>
-          Put on hold (part / help needed)
-        </Button>
-      )}
+    <>
+      <StickyActions>
+        {err && <ErrorBox message={err} />}
+        {(status === "assigned" || status === "on_hold") && (
+          <Button full loading={busy} onClick={() => run(() => markReached(job))}>
+            <MapPin className="h-5 w-5" aria-hidden /> {status === "on_hold" ? "Back at site – Reached" : "Reached site"}
+          </Button>
+        )}
+        {(status === "reached" || status === "resolved") && (
+          <Button full onClick={() => navigate(`report`)}>
+            <FileText className="h-5 w-5" aria-hidden /> Work done – Make report
+          </Button>
+        )}
+        {(canHold || canResolve) && (
+          <div className="flex gap-2">
+            {canResolve && (
+              <Button small variant="secondary" className="flex-1" onClick={() => setResolve(true)}>
+                Resolved, sign later
+              </Button>
+            )}
+            {canHold && (
+              <Button small variant="ghost" className="flex-1" onClick={() => setHold(true)}>
+                <Pause className="h-4 w-4" aria-hidden /> Put on hold
+              </Button>
+            )}
+          </div>
+        )}
+      </StickyActions>
       <ReasonSheet
         open={hold}
         onClose={() => setHold(false)}
-        title="Put job on hold"
+        title="Put job on hold (part / help needed)"
         reasons={holdReasons}
         confirmLabel="Put on hold"
         onConfirm={async (reason) => {
@@ -218,7 +227,7 @@ function TechActions({ job, status }: { job: Job; status: Job["status"] }) {
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </Sheet>
-    </div>
+    </>
   );
 }
 
@@ -491,6 +500,7 @@ function Photos({ job, canAdd }: { job: Job; canAdd: boolean }) {
   const [err, setErr] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const pending = usePendingFor(job.id).filter((p) => p.label.startsWith("Photo"));
+  const [viewing, setViewing] = useState<{ url: string; alt: string } | null>(null);
 
   useEffect(() => {
     const paths = photos.map((p) => p.storage_path).filter((p) => !urls[p]);
@@ -545,9 +555,15 @@ function Photos({ job, canAdd }: { job: Job; canAdd: boolean }) {
       <div className="grid grid-cols-3 gap-2">
         {photos.map((p) =>
           urls[p.storage_path] ? (
-            <a key={p.id} href={urls[p.storage_path]} target="_blank" rel="noreferrer">
-              <img src={urls[p.storage_path]} alt={p.caption ?? "Job photo"} className="aspect-square w-full rounded object-cover" />
-            </a>
+            <button
+              type="button"
+              key={p.id}
+              onClick={() => setViewing({ url: urls[p.storage_path], alt: p.caption ?? "Job photo" })}
+              className="press overflow-hidden rounded"
+              aria-label={`Open ${p.caption ?? "photo"}`}
+            >
+              <img src={urls[p.storage_path]} alt={p.caption ?? "Job photo"} loading="lazy" className="aspect-square w-full object-cover" />
+            </button>
           ) : (
             <div key={p.id} className="aspect-square rounded bg-muted" />
           ),
@@ -559,6 +575,35 @@ function Photos({ job, canAdd }: { job: Job; canAdd: boolean }) {
         ))}
       </div>
       {canAdd && photos.length === 0 && pending.length === 0 && <p className="text-sm text-ink-muted">Optional: before / after photos of the work.</p>}
+      {viewing && <PhotoViewer {...viewing} onClose={() => setViewing(null)} />}
     </>
+  );
+}
+
+/** Full-screen photo inside the app (a new tab leaves the installed app on iPhone) */
+function PhotoViewer({ url, alt, onClose }: { url: string; alt: string; onClose: () => void }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={alt} className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-black/95" onClick={onClose}>
+      <img src={url} alt={alt} className="max-h-full max-w-full object-contain" />
+      <button
+        type="button"
+        autoFocus
+        onClick={onClose}
+        className="pt-safe absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+        aria-label="Close photo"
+      >
+        <X className="h-5 w-5" aria-hidden />
+      </button>
+    </div>
   );
 }

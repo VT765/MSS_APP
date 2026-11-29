@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { useReportOptions, useTechnicians, invalidateJobData } from "../../shared/lib/data";
-import { EQUIPMENT, SOURCES, todayIST } from "../../shared/lib/format";
+import { Link, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchJobs, qk, useReportOptions, useTechnicians, invalidateJobData } from "../../shared/lib/data";
+import { EQUIPMENT, SOURCES, equipmentLabel, fmtShortDate, statusLabel, todayIST } from "../../shared/lib/format";
 import { errorText, must, supabase } from "../../shared/lib/supabase";
 import type { EquipmentType, Job, JobSource, Site } from "../../shared/lib/types";
-import { Page, TopBar } from "../../shared/ui/AppShell";
+import { Page, StickyActions, TopBar } from "../../shared/ui/AppShell";
 import { BranchPicker } from "../masters/BranchPicker";
 import { toast } from "../../shared/ui/toast";
 import { Button, Chips, ErrorBox, Field, Input, Notice, SectionTitle, Textarea, Toggle } from "../../shared/ui/ui";
@@ -27,6 +27,14 @@ export default function NewComplaint() {
   const [date, setDate] = useState(todayIST());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  // Same branch already has an open complaint? (bank staff often call twice)
+  const { data: openAtSite } = useQuery({
+    queryKey: qk.jobs(`site-open-${site?.id}`),
+    enabled: !!site,
+    queryFn: () => fetchJobs({ siteId: site!.id, type: "complaint", statuses: ["new", "assigned", "reached", "on_hold", "resolved"], order: "created", limit: 5 }),
+  });
+  const sameEquipment = (openAtSite ?? []).filter((j) => j.equipment_type === equipment);
 
   const quick = (options ?? []).filter((o) => o.is_active && o.category === "fault" && o.equipment_type === equipment).map((o) => o.label);
 
@@ -76,6 +84,25 @@ export default function NewComplaint() {
         <Field label="Equipment" required>
           <Chips options={EQUIPMENT.map((e) => ({ value: e.value, label: e.label }))} value={equipment} onChange={setEquipment} />
         </Field>
+        {sameEquipment.length > 0 && (
+          <Notice tone="warn">
+            <b>
+              {equipmentLabel(equipment)} complaint already open at this branch:
+            </b>
+            <ul className="mt-1 space-y-1">
+              {sameEquipment.map((j) => (
+                <li key={j.id}>
+                  <Link to={`/o/jobs/${j.id}`} className="font-semibold underline">
+                    {j.job_number}
+                  </Link>{" "}
+                  · {statusLabel(j.status, j.job_type)}
+                  {j.technician_name ? ` · ${j.technician_name}` : ""} · {fmtShortDate(j.created_at.slice(0, 10))}
+                </li>
+              ))}
+            </ul>
+            <span className="mt-1 block">If the bank is calling about the same fault, open that job instead of saving a new one.</span>
+          </Notice>
+        )}
 
         <Field label="Problem" required>
           <Textarea value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="What did the branch say? You can paste the WhatsApp message." />
@@ -83,7 +110,12 @@ export default function NewComplaint() {
         {quick.length > 0 && (
           <div className="-mt-2 flex flex-wrap gap-1.5">
             {quick.map((qx) => (
-              <button key={qx} onClick={() => setProblem(problem ? `${problem.trim()}, ${qx.toLowerCase()}` : qx)} className="rounded-full border border-ink-line px-2.5 py-1 text-xs">
+              <button
+                type="button"
+                key={qx}
+                onClick={() => setProblem(problem ? `${problem.trim()}, ${qx.toLowerCase()}` : qx)}
+                className="inline-flex min-h-[40px] items-center rounded-full border border-ink-line bg-surface px-3 text-sm text-ink active:bg-muted"
+              >
                 + {qx}
               </button>
             ))}
@@ -98,7 +130,7 @@ export default function NewComplaint() {
             <Input value={callerName} onChange={(e) => setCallerName(e.target.value)} />
           </Field>
           <Field label="Caller phone">
-            <Input inputMode="tel" value={callerPhone} onChange={(e) => setCallerPhone(e.target.value)} />
+            <Input type="tel" inputMode="tel" autoComplete="off" value={callerPhone} onChange={(e) => setCallerPhone(e.target.value)} />
           </Field>
         </div>
         <Toggle checked={urgent} onChange={setUrgent} label="Urgent (ATM down, server room AC …)" />
@@ -111,9 +143,11 @@ export default function NewComplaint() {
             <div className="flex flex-wrap gap-2">
               {techs!.map((t) => (
                 <button
+                  type="button"
                   key={t.id}
+                  aria-pressed={tech === t.id}
                   onClick={() => setTech(tech === t.id ? null : t.id)}
-                  className={`rounded-full border px-3.5 py-1.5 text-sm font-medium ${tech === t.id ? "border-brand bg-brand text-white" : "border-ink-line"}`}
+                  className={`chip ${tech === t.id ? "chip-on" : "chip-off"}`}
                 >
                   {t.full_name}
                   {t.area && <span className="opacity-70"> · {t.area}</span>}
@@ -128,10 +162,12 @@ export default function NewComplaint() {
           </>
         )}
 
-        {err && <ErrorBox message={err} />}
-        <Button full loading={busy} onClick={submit}>
-          {tech ? "Save and assign" : "Save complaint"}
-        </Button>
+        <StickyActions>
+          {err && <ErrorBox message={err} />}
+          <Button full loading={busy} onClick={submit}>
+            {tech ? "Save and assign" : "Save complaint"}
+          </Button>
+        </StickyActions>
       </Page>
     </>
   );

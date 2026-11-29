@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2, ChevronDown, ChevronUp, Copy, FileText, Minus, Plus, Share2, Trash2 } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { useCompany, useEquipment, useJob, useJobReports, useReportOptions } from "../../shared/lib/data";
@@ -7,18 +7,20 @@ import { EQUIPMENT, RESULTS, equipmentLabel } from "../../shared/lib/format";
 import { downloadBlob, errorText } from "../../shared/lib/supabase";
 import { getPosition, newId, sha256Hex, shareFile } from "../../shared/lib/device";
 import { PdfViewer } from "../../shared/ui/PdfViewer";
-import { haptic } from "../../shared/ui/toast";
+import { haptic, toast } from "../../shared/ui/toast";
 import type { EquipmentType, Job, PartUsed, ReportItem, ReportOption, ReportResult } from "../../shared/lib/types";
 import { enqueue, saveBlob, usePendingFor } from "../../shared/offline/outbox";
 import { buildReportPdf, reportSummary, type ReportPdfInput } from "../../shared/pdf/reportPdf";
-import { Page, TopBar } from "../../shared/ui/AppShell";
+import { Page, Steps, StickyActions, TopBar } from "../../shared/ui/AppShell";
 import { Button, Chips, ErrorBox, Field, Input, MultiChips, Notice, Pill, SectionTitle, Select, Spinner, Textarea } from "../../shared/ui/ui";
 import { EQUIPMENT_SPEC, readingsText } from "../../shared/lib/equipmentSpec";
 import { SignaturePad, type SignaturePadHandle } from "./SignaturePad";
 import { localPdfKey, reportFileName } from "./reportFiles";
+import { clearDraft, loadDraft, saveDraft } from "./reportDraft";
 import { effectiveStatus } from "../jobs/actions";
 
 type Step = "form" | "review" | "sign" | "done";
+const STEP_LABELS = ["Fill details", "Check", "Sign"];
 const DESIGNATIONS = ["Branch Manager", "Deputy Branch Manager", "Branch Head", "Officer", "Cashier"];
 const MAX_UNITS = 30;
 
@@ -62,13 +64,25 @@ function ReportFlowInner({ job }: { job: Job }) {
   const pending = usePendingFor(job.id);
   const status = effectiveStatus(job, pending);
 
-  const [step, setStep] = useState<Step>("form");
-  const [groups, setGroups] = useState<Group[] | null>(null);
-  const [parts, setParts] = useState<PartUsed[]>([]);
-  const [result, setResult] = useState<ReportResult>("fixed");
-  const [remarks, setRemarks] = useState("");
-  const [contactName, setContactName] = useState(job.bm_name ?? "");
-  const [designation, setDesignation] = useState<string | null>(job.bm_name ? "Branch Manager" : null);
+  // The step lives in the address, so the phone's Back button goes one step back
+  // (Sign → Check → Form) instead of throwing the whole report away.
+  const [params, setParams] = useSearchParams();
+  const urlStep = (params.get("step") as Step | null) ?? "form";
+  const goTo = (s: Step, replace = false) => {
+    setParams(s === "form" ? {} : { step: s }, { replace });
+    window.scrollTo(0, 0);
+  };
+
+  // A half-filled report saved on this phone (app closed, call came in …)
+  const [draft] = useState(() => loadDraft(me.id, job.id));
+  const [restored, setRestored] = useState(!!draft);
+  const [groups, setGroups] = useState<Group[] | null>(draft?.groups ?? null);
+  const [parts, setParts] = useState<PartUsed[]>(draft?.parts ?? []);
+  const [result, setResult] = useState<ReportResult>(draft?.result ?? "fixed");
+  const [remarks, setRemarks] = useState(draft?.remarks ?? "");
+  const [contactName, setContactName] = useState(draft?.contactName ?? job.bm_name ?? "");
+  const [designation, setDesignation] = useState<string | null>(draft ? draft.designation : job.bm_name ? "Branch Manager" : null);
+  const [focusUnit, setFocusUnit] = useState<{ type: EquipmentType; index: number; n: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [signed, setSigned] = useState(false);
@@ -76,6 +90,36 @@ function ReportFlowInner({ job }: { job: Job }) {
   const [viewing, setViewing] = useState(false);
   const sigRef = useRef<SignaturePadHandle>(null);
   const version = (reports?.[0]?.version ?? 0) + 1;
+  // can't be on Check/Sign without a filled form (e.g. opened from an old link)
+  const step: Step = urlStep === "done" ? (pdf ? "done" : "form") : urlStep !== "form" && !groups?.length ? "form" : urlStep;
+
+  // Save the draft as the technician works (not after signing)
+  useEffect(() => {
+    if (!groups || pdf) return;
+    // only keep a draft once something was actually filled in
+    const filled =
+      parts.length > 0 ||
+      remarks.trim() !== "" ||
+      groups.some((g) => g.units.some((u) => u.work_done.length || u.faults.length || u.condition || Object.values(u.readings ?? {}).some(Boolean)));
+    const t = setTimeout(
+      () => (filled ? saveDraft(me.id, job.id, { groups, parts, result, remarks, contactName, designation }) : clearDraft(me.id, job.id)),
+      400,
+    );
+    return () => clearTimeout(t);
+  }, [groups, parts, result, remarks, contactName, designation, pdf, me.id, job.id]);
+
+  const startOver = () => {
+    if (!confirm("Clear everything filled in this report and start again?")) return;
+    clearDraft(me.id, job.id);
+    setGroups(null);
+    setParts([]);
+    setResult("fixed");
+    setRemarks("");
+    setContactName(job.bm_name ?? "");
+    setDesignation(job.bm_name ? "Branch Manager" : null);
+    setRestored(false);
+    toast("Report cleared");
+  };
 
   // Start with what we know: the complaint's equipment, or the site's equipment list for PM visits
   useEffect(() => {
@@ -132,13 +176,20 @@ function ReportFlowInner({ job }: { job: Job }) {
     reachedAt: job.reached_at ?? pending.find((p) => p.status === "reached")?.createdAt ?? null,
   });
 
-  const validate = () => {
+  const validate = (): string | null => {
     if (!groups?.length) return "Choose the equipment you worked on.";
-    for (const g of groups)
-      g.units.forEach((u, i) => {
-        if (!u.work_done.length) throw new Error(`Choose the work done for ${unitName(g.type, i, g.units.length)}.`);
-      });
-    if (!contactName.trim()) return "Enter the name of the bank's contact person who will sign.";
+    for (const g of groups) {
+      const i = g.units.findIndex((u) => !u.work_done.length);
+      if (i >= 0) {
+        // open that unit and bring it into view
+        setFocusUnit({ type: g.type, index: i, n: Date.now() });
+        return `Choose the work done for ${unitName(g.type, i, g.units.length)}.`;
+      }
+    }
+    if (!contactName.trim()) {
+      document.getElementById("contact-name")?.focus();
+      return "Enter the name of the bank's contact person who will sign.";
+    }
     return null;
   };
 
@@ -205,8 +256,9 @@ function ReportFlowInner({ job }: { job: Job }) {
           { kind: "rpc", fn: "set_report_pdf", args: { p_report_id: "{{reportId}}", p_pdf_path: pdfPath, p_sha256: sha } },
         ],
       });
+      clearDraft(me.id, job.id);
       setPdf(pdfBlob);
-      setStep("done");
+      goTo("done", true);
       haptic(25);
     } catch (e) {
       setErr(errorText(e));
@@ -220,7 +272,11 @@ function ReportFlowInner({ job }: { job: Job }) {
       <>
         <TopBar back title="Service report" subtitle={job.job_number} />
         <Page>
-          <Notice tone="warn">Tap “Reached site” on the job first. The report can be made once you are at the branch.</Notice>
+          {status === "completed" ? (
+            <Notice>This job is already completed and its report is signed. Open the job to view or share the PDF.</Notice>
+          ) : (
+            <Notice tone="warn">Tap “Reached site” on the job first. The report can be made once you are at the branch.</Notice>
+          )}
         </Page>
       </>
     );
@@ -263,7 +319,8 @@ function ReportFlowInner({ job }: { job: Job }) {
   if (step === "sign") {
     return (
       <>
-        <TopBar back title="Signature" subtitle={job.job_number} right={<Button small variant="ghost" onClick={() => setStep("review")}>Back</Button>} />
+        <TopBar back title="Signature" subtitle={job.job_number} />
+        <Steps steps={STEP_LABELS} current={2} />
         <Page className="space-y-4">
           <div className="card p-4 text-sm">
             <p className="text-ink-muted">Please hand the phone to {contactName.trim()}{designation ? ` (${designation})` : ""}.</p>
@@ -295,7 +352,8 @@ function ReportFlowInner({ job }: { job: Job }) {
     const preview = reportSummary(pdfInput(new Uint8Array(), new Date().toISOString(), null));
     return (
       <>
-        <TopBar back title="Check report" subtitle={job.job_number} right={<Button small variant="ghost" onClick={() => setStep("form")}>Edit</Button>} />
+        <TopBar back title="Check report" subtitle={job.job_number} right={<Button small variant="ghost" onClick={() => navigate(-1)}>Edit</Button>} />
+        <Steps steps={STEP_LABELS} current={1} />
         <Page className="space-y-4">
           <div className="card p-4">
             <div className="text-xs font-semibold uppercase tracking-wide text-accent">Service summary</div>
@@ -315,9 +373,11 @@ function ReportFlowInner({ job }: { job: Job }) {
               </div>
             ))}
           </div>
-          <Button full onClick={() => setStep("sign")}>
-            Ask contact person to sign
-          </Button>
+          <StickyActions>
+            <Button full onClick={() => goTo("sign")}>
+              Ask contact person to sign
+            </Button>
+          </StickyActions>
         </Page>
       </>
     );
@@ -326,8 +386,17 @@ function ReportFlowInner({ job }: { job: Job }) {
   return (
     <>
       <TopBar back title="Service report" subtitle={`${job.job_number} · ${job.bank_code} ${job.site_name}`} />
+      <Steps steps={STEP_LABELS} current={0} />
       <Page className="space-y-2">
         {version > 1 && <Notice>This will be version {version} of the report. The earlier signed version is kept.</Notice>}
+        {restored && groups && (
+          <div className="flex items-center justify-between gap-2 rounded border border-ink-line bg-surface px-3 py-1.5 text-sm">
+            <span className="text-ink-muted">Your unfinished report was restored.</span>
+            <Button small variant="ghost" onClick={startOver}>
+              Start over
+            </Button>
+          </div>
+        )}
 
         <SectionTitle>Which equipment did you work on?</SectionTitle>
         {!groups ? (
@@ -344,7 +413,13 @@ function ReportFlowInner({ job }: { job: Job }) {
         )}
         {groups?.length === 0 && <p className="text-sm text-ink-muted">Tap the equipment above to start.</p>}
         {groups?.map((g) => (
-          <EquipmentSection key={g.type} group={g} options={options} onChange={(units) => setGroup(g.type, units)} />
+          <EquipmentSection
+            key={g.type}
+            group={g}
+            options={options}
+            onChange={(units) => setGroup(g.type, units)}
+            focus={focusUnit?.type === g.type ? focusUnit : null}
+          />
         ))}
 
         <SectionTitle>Parts replaced</SectionTitle>
@@ -359,7 +434,7 @@ function ReportFlowInner({ job }: { job: Job }) {
         <SectionTitle>Signing by</SectionTitle>
         <div className="space-y-3">
           <Field label="Contact person name" required>
-            <Input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Name of the person who will sign" />
+            <Input id="contact-name" autoComplete="off" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Name of the person who will sign" />
           </Field>
           <div>
             <div className="label">
@@ -370,8 +445,9 @@ function ReportFlowInner({ job }: { job: Job }) {
                 <button
                   type="button"
                   key={d}
+                  aria-pressed={designation === d}
                   onClick={() => setDesignation(designation === d ? null : d)}
-                  className={`rounded-full border px-3 py-1.5 text-sm ${designation === d ? "border-brand bg-brand text-white" : "border-ink-line"}`}
+                  className={`chip ${designation === d ? "chip-on" : "chip-off"}`}
                 >
                   {d}
                 </button>
@@ -380,32 +456,48 @@ function ReportFlowInner({ job }: { job: Job }) {
           </div>
         </div>
 
-        {err && <ErrorBox message={err} />}
-        <div className="pt-4">
+        <StickyActions>
+          {err && <ErrorBox message={err} />}
           <Button
             full
             onClick={() => {
-              let v: string | null;
-              try {
-                v = validate();
-              } catch (e) {
-                v = (e as Error).message;
-              }
+              const v = validate();
               setErr(v);
-              if (!v) setStep("review");
+              if (v) haptic(15);
+              else goTo("review");
             }}
           >
-            Review report
+            Check report
           </Button>
-        </div>
+        </StickyActions>
       </Page>
     </>
   );
 }
 
-function EquipmentSection({ group, options, onChange }: { group: Group; options: ReportOption[] | undefined; onChange: (units: ReportItem[]) => void }) {
+function EquipmentSection({
+  group,
+  options,
+  onChange,
+  focus,
+}: {
+  group: Group;
+  options: ReportOption[] | undefined;
+  onChange: (units: ReportItem[]) => void;
+  focus: { index: number; n: number } | null;
+}) {
   const { type, units } = group;
   const [open, setOpen] = useState<number>(0);
+  const [missing, setMissing] = useState<number | null>(null);
+  // "Check report" found this unit unfinished: open it and scroll to it
+  useEffect(() => {
+    if (!focus) return;
+    setOpen(focus.index);
+    setMissing(focus.index);
+    requestAnimationFrame(() =>
+      document.getElementById(`unit-${type}-${focus.index}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  }, [focus, type]);
   const label = equipmentLabel(type);
   const setUnit = (i: number, u: ReportItem) => onChange(units.map((x, j) => (j === i ? u : x)));
   const add = () => {
@@ -442,13 +534,13 @@ function EquipmentSection({ group, options, onChange }: { group: Group; options:
         <div className="font-semibold text-accent">{label}</div>
         <div className="flex items-center gap-1">
           <span className="mr-1 text-xs text-ink-muted">How many</span>
-          <button type="button" onClick={remove} disabled={units.length <= 1} className="rounded border border-ink-line bg-surface p-1.5 disabled:opacity-40" aria-label={`One less ${label}`}>
+          <button type="button" onClick={remove} disabled={units.length <= 1} className="flex h-11 w-11 items-center justify-center rounded border border-ink-line bg-surface active:bg-muted disabled:opacity-40" aria-label={`One less ${label}`}>
             <Minus className="h-4 w-4" />
           </button>
           <span className="w-8 text-center font-semibold" aria-live="polite">
             {units.length}
           </span>
-          <button type="button" onClick={add} disabled={units.length >= MAX_UNITS} className="rounded border border-ink-line bg-surface p-1.5 disabled:opacity-40" aria-label={`One more ${label}`}>
+          <button type="button" onClick={add} disabled={units.length >= MAX_UNITS} className="flex h-11 w-11 items-center justify-center rounded border border-ink-line bg-surface active:bg-muted disabled:opacity-40" aria-label={`One more ${label}`}>
             <Plus className="h-4 w-4" />
           </button>
         </div>
@@ -457,6 +549,8 @@ function EquipmentSection({ group, options, onChange }: { group: Group; options:
         {units.map((u, i) => (
           <UnitCard
             key={i}
+            id={`unit-${type}-${i}`}
+            missing={missing === i && !u.work_done.length}
             type={type}
             unit={u}
             name={unitName(type, i, units.length)}
@@ -473,6 +567,8 @@ function EquipmentSection({ group, options, onChange }: { group: Group; options:
 }
 
 function UnitCard({
+  id,
+  missing,
   type,
   unit,
   name,
@@ -482,6 +578,8 @@ function UnitCard({
   onCopyToAll,
   options,
 }: {
+  id: string;
+  missing: boolean;
   type: EquipmentType;
   unit: ReportItem;
   name: string;
@@ -503,14 +601,14 @@ function UnitCard({
   const done = unit.work_done.length > 0;
 
   return (
-    <div className="p-3">
-      <button type="button" onClick={onToggle} className="flex w-full items-center justify-between text-left">
+    <div id={id} className={`scroll-mt-20 p-3 ${missing ? "bg-danger-tint/60" : ""}`}>
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex min-h-[44px] w-full items-center justify-between text-left">
         <span className="font-semibold">
           {name}
           {unit.readings?.location ? <span className="font-normal text-ink-muted"> · {unit.readings.location}</span> : null}
         </span>
         <span className="flex items-center gap-2">
-          {done ? <Pill tone="blue">Done</Pill> : <Pill>To fill</Pill>}
+          {done ? <Pill tone="green">Done</Pill> : <Pill tone={missing ? "red" : "plain"}>To fill</Pill>}
           {open ? <ChevronUp className="h-4 w-4 text-ink-muted" /> : <ChevronDown className="h-4 w-4 text-ink-muted" />}
         </span>
       </button>
@@ -580,7 +678,10 @@ function UnitCard({
             <AddOther value={otherFault} setValue={setOtherFault} onAdd={(v) => set({ faults: [...unit.faults, v] })} />
           </div>
           <div>
-            <div className="label">Work done *</div>
+            <div className={`label ${missing ? "text-danger" : ""}`}>
+              Work done <span className="text-danger">*</span>
+              {missing && <span className="ml-1 font-normal">– choose at least one</span>}
+            </div>
             <MultiChips options={[...new Set([...work, ...unit.work_done])]} value={unit.work_done} onChange={(v) => set({ work_done: v })} />
             <AddOther value={otherWork} setValue={setOtherWork} onAdd={(v) => set({ work_done: [...unit.work_done, v] })} />
           </div>
@@ -591,8 +692,9 @@ function UnitCard({
                 <button
                   type="button"
                   key={c}
+                  aria-pressed={unit.condition === c}
                   onClick={() => set({ condition: unit.condition === c ? undefined : c })}
-                  className={`rounded-full border px-3 py-1.5 text-sm ${unit.condition === c ? "border-brand bg-brand text-white" : "border-ink-line"}`}
+                  className={`chip ${unit.condition === c ? "chip-on" : "chip-off"}`}
                 >
                   {c}
                 </button>
@@ -632,9 +734,11 @@ function PartsEditor({ parts, options, onChange }: { parts: PartUsed[]; options:
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
           <button
+            type="button"
             key={o}
+            aria-pressed={has(o)}
             onClick={() => onChange(has(o) ? parts.filter((p) => p.name !== o) : [...parts, { name: o, qty: 1 }])}
-            className={`rounded-full border px-3 py-1.5 text-sm ${has(o) ? "border-brand bg-brand text-white" : "border-ink-line"}`}
+            className={`chip ${has(o) ? "chip-on" : "chip-off"}`}
           >
             {o}
           </button>
@@ -645,14 +749,14 @@ function PartsEditor({ parts, options, onChange }: { parts: PartUsed[]; options:
       {parts.map((p) => (
         <div key={p.name} className="flex items-center gap-2">
           <span className="flex-1 text-sm font-medium">{p.name}</span>
-          <button type="button" onClick={() => onChange(parts.map((x) => (x.name === p.name ? { ...x, qty: Math.max(1, x.qty - 1) } : x)))} className="rounded border border-ink-line p-1.5" aria-label={`One less ${p.name}`}>
+          <button type="button" onClick={() => onChange(parts.map((x) => (x.name === p.name ? { ...x, qty: Math.max(1, x.qty - 1) } : x)))} className="flex h-11 w-11 items-center justify-center rounded border border-ink-line active:bg-muted" aria-label={`One less ${p.name}`}>
             <Minus className="h-4 w-4" />
           </button>
           <span className="w-8 text-center font-semibold">{p.qty}</span>
-          <button type="button" onClick={() => onChange(parts.map((x) => (x.name === p.name ? { ...x, qty: x.qty + 1 } : x)))} className="rounded border border-ink-line p-1.5" aria-label={`One more ${p.name}`}>
+          <button type="button" onClick={() => onChange(parts.map((x) => (x.name === p.name ? { ...x, qty: x.qty + 1 } : x)))} className="flex h-11 w-11 items-center justify-center rounded border border-ink-line active:bg-muted" aria-label={`One more ${p.name}`}>
             <Plus className="h-4 w-4" />
           </button>
-          <button onClick={() => onChange(parts.filter((x) => x.name !== p.name))} className="rounded p-2 text-ink-muted" aria-label={`Remove ${p.name}`}>
+          <button type="button" onClick={() => onChange(parts.filter((x) => x.name !== p.name))} className="flex h-11 w-11 items-center justify-center rounded text-ink-muted active:bg-muted" aria-label={`Remove ${p.name}`}>
             <Trash2 className="h-4 w-4" />
           </button>
         </div>

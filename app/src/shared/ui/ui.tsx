@@ -11,6 +11,10 @@ const variants: Record<Variant, string> = {
   danger: "border border-danger/30 text-danger bg-surface hover:bg-danger-tint active:bg-danger-tint disabled:opacity-50",
 };
 
+/** Button look for links (Directions, Call): an <a> must not wrap a <button> */
+export const buttonClass = (variant: Variant = "primary", { small, full }: { small?: boolean; full?: boolean } = {}) =>
+  `press inline-flex items-center justify-center gap-2 rounded font-semibold ${small ? "min-h-[44px] px-3.5 text-sm" : "min-h-[50px] px-4 text-[15px]"} ${variants[variant]} ${full ? "w-full" : ""}`;
+
 export function Button({
   variant = "primary",
   loading,

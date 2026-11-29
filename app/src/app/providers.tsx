@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { clearAllDrafts } from "../features/reports/reportDraft";
 import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
@@ -53,6 +54,7 @@ function SessionEffects() {
     if (!userId) {
       qc.clear();
       void persister.removeClient();
+      clearAllDrafts();
       return;
     }
     startOutbox();

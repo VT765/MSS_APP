@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ClipboardList, Download, Plus, Search } from "lucide-react";
+import { ClipboardList, Download, Plus, Search, X } from "lucide-react";
 import { useJobs, type JobFilter } from "../../shared/lib/data";
 import { addDays, equipmentLabel, fmtDate, fmtDateTime, statusLabel, todayIST } from "../../shared/lib/format";
 import { errorText } from "../../shared/lib/supabase";
@@ -37,7 +37,14 @@ export default function JobsPage() {
   const [params, setParams] = useSearchParams();
   const f = (params.get("f") as F) || "open";
   const t = (params.get("t") as T) || "all";
-  const [q, setQ] = useState("");
+  // search is kept in the address, so it is still there after opening a job and coming back
+  const q = params.get("q") ?? "";
+  const setQ = (v: string) => {
+    const p = new URLSearchParams(params);
+    if (v) p.set("q", v);
+    else p.delete("q");
+    setParams(p, { replace: true });
+  };
   const { data, isLoading, error, refetch } = useJobs({ scope: `office-${f}-${t}`, ...filters(f, t), limit: 500 });
 
   const rows = useMemo(() => {
@@ -86,10 +93,27 @@ export default function JobsPage() {
   return (
     <>
       <TopBar title="Jobs" right={rows.length > 0 && <Button small variant="ghost" onClick={exportCsv} aria-label="Export to Excel"><Download className="h-4 w-4" /> Excel</Button>} />
-      <Page className="space-y-3">
+      <Page className="space-y-3 pb-20">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-          <input className="input pl-9" placeholder="Search job no., branch, problem, technician" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input
+            type="search"
+            className="input pl-9 pr-11"
+            placeholder="Search job no., branch, problem, technician"
+            aria-label="Search jobs"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={() => setQ("")}
+              className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-ink-muted"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          )}
         </div>
         <Chips
           options={[
@@ -114,7 +138,26 @@ export default function JobsPage() {
         />
         {isLoading && <ListSkeleton />}
         {error && !data && <ErrorBox message={errorText(error)} onRetry={refetch} />}
-        {data && rows.length === 0 && <EmptyState icon={<ClipboardList className="h-10 w-10" />} title="No jobs here" />}
+        {data && rows.length > 0 && (
+          <p className="text-xs text-ink-muted" aria-live="polite">
+            {rows.length} job{rows.length > 1 ? "s" : ""}
+            {q.trim() ? ` matching “${q.trim()}”` : ""}
+          </p>
+        )}
+        {data && rows.length === 0 && (
+          <EmptyState
+            icon={<ClipboardList className="h-10 w-10" />}
+            title={q.trim() ? `Nothing matches “${q.trim()}”` : "No jobs here"}
+            text={q.trim() ? "Try the job number, branch code or the area." : undefined}
+            action={
+              q.trim() ? (
+                <Button small variant="secondary" onClick={() => setQ("")}>
+                  Clear search
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
         <div className="space-y-2">
           {rows.map((j) => (
             <JobCard key={j.id} job={j} to={`/o/jobs/${j.id}`} />
