@@ -1,18 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, CheckCircle2, ExternalLink, MapPin, Plus, Search, Upload } from "lucide-react";
+import {
+  Battery,
+  BatteryCharging,
+  Building2,
+  CheckCircle2,
+  Contact,
+  ExternalLink,
+  Gauge,
+  MapPin,
+  Plus,
+  Search,
+  Snowflake,
+  StickyNote,
+  Upload,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { qk, useBanks, useEquipment, useRegionalOffices, useSites } from "../../shared/lib/data";
 import { EQUIPMENT, SITE_TYPES, equipmentLabel, mapsLink, siteTypeLabel } from "../../shared/lib/format";
 import { errorText, must, supabase } from "../../shared/lib/supabase";
 import { parseCsv } from "../../shared/lib/device";
 import type { Equipment, EquipmentType, Site, SiteType } from "../../shared/lib/types";
-import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
+import { Fab, Page, StickyActions, TopBar } from "../../shared/ui/AppShell";
+import { FormSection, Group, MenuRow, scrollToFirstError } from "../../shared/ui/settings";
 import { BanksSection } from "./Banks";
 import { GooglePlaceSearch } from "./GooglePlaceSearch";
 import { toast } from "../../shared/ui/toast";
-import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, Pill, SectionTitle, Select, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
+import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, Pill, Select, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
 
 export function BranchesPage() {
   const me = useMe();
@@ -64,7 +82,11 @@ export function BranchesPage() {
         {isLoading && <ListSkeleton />}
         {error && !sites && <ErrorBox message={errorText(error)} onRetry={refetch} />}
         {sites && rows.length === 0 && (
-          <EmptyState icon={<Building2 className="h-10 w-10" />} title="No branches" text={admin ? "Add them one by one, or import an Excel/CSV list." : undefined} />
+          <EmptyState
+            icon={<Building2 className="h-10 w-10" />}
+            title="No branches"
+            text={admin ? "Add them one by one, or import an Excel/CSV list." : undefined}
+          />
         )}
         <div className="card divide-y divide-ink-line">
           {rows.map((s) => (
@@ -104,7 +126,13 @@ const emptySite = {
   is_active: true,
 };
 
+/** Fresh form per branch, so values never carry over from the last branch opened */
 export function BranchForm() {
+  const { id } = useParams();
+  return <BranchFormInner key={id ?? "new"} />;
+}
+
+function BranchFormInner() {
   const { id } = useParams();
   const isNew = id === "new";
   const me = useMe();
@@ -116,21 +144,31 @@ export function BranchForm() {
   const { data: ros } = useRegionalOffices();
   const site = sites?.find((s) => s.id === id);
   const [f, setF] = useState(emptySite);
+  const [base, setBase] = useState(emptySite);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
 
   useEffect(() => {
-    if (site)
-      setF({
+    if (site) {
+      const v = {
         ...emptySite,
         ...Object.fromEntries(Object.entries(site).map(([k, v]) => [k, v == null ? "" : typeof v === "number" ? String(v) : v])),
         is_active: site.is_active,
-      } as typeof emptySite);
-    else if (isNew && banks?.length && !f.bank_id) setF((x) => ({ ...x, bank_id: banks[0].id }));
+      } as typeof emptySite;
+      setF(v);
+      setBase(v);
+    } else if (isNew && banks?.length && !f.bank_id) setF((x) => ({ ...x, bank_id: banks[0].id }));
   }, [site, isNew, banks]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!isNew && !site) return sites ? <Page><ErrorBox message="Branch not found" /></Page> : <Spinner />;
+  if (!isNew && !site)
+    return sites ? (
+      <Page>
+        <ErrorBox message="Branch not found" />
+      </Page>
+    ) : (
+      <Spinner />
+    );
   const ro = (ros ?? []).filter((r) => r.bank_id === f.bank_id && r.is_active);
   const bankName = banks?.find((b) => b.id === f.bank_id)?.name ?? "";
   const mapsUrl = mapsLink(
@@ -138,13 +176,32 @@ export function BranchForm() {
     f.lng ? Number(f.lng) : null,
     [bankName, f.name, f.address, f.city, f.pincode].filter((x) => x && String(x).trim()).join(", ") || null,
   );
-  const set = (k: keyof typeof emptySite, v: string | boolean) => setF({ ...f, [k]: v });
+  const set = (k: keyof typeof emptySite, v: string | boolean) => {
+    setErr(null);
+    setF({ ...f, [k]: v });
+  };
+  const dirty = (Object.keys(emptySite) as (keyof typeof emptySite)[]).some((k) => String(f[k]).trim() !== String(base[k]).trim());
+  const digits = (x: string) => x.replace(/\D/g, "");
+  const badPhone = (x: string) => x.trim() !== "" && (digits(x).length < 10 || digits(x).length > 12);
+  // checked here for quick feedback; the database keeps its own rules
+  const problems = {
+    name: !f.name.trim() ? "Enter the branch or ATM name." : null,
+    pincode: f.pincode.trim() && !/^\d{6}$/.test(f.pincode.trim()) ? "Pincode has 6 digits." : null,
+    bm_phone: badPhone(f.bm_phone) ? "Enter a 10-digit mobile number." : null,
+    contact_phone: badPhone(f.contact_phone) ? "Enter a 10–12 digit phone number." : null,
+    email: f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) ? "This doesn't look like an email address." : null,
+  };
+  const show = (k: keyof typeof problems) => tried && problems[k];
 
   async function save() {
-    if (!f.bank_id || !f.name.trim()) return setErr("Bank and branch name are required.");
+    setTried(true);
+    if (!f.bank_id) return setErr("Choose the bank.");
+    if (Object.values(problems).some(Boolean)) {
+      setErr("Please fix the fields marked in red.");
+      return scrollToFirstError();
+    }
     setBusy(true);
     setErr(null);
-    setMsg(null);
     const nz = (s: string) => s.trim() || null;
     const row = {
       bank_id: f.bank_id,
@@ -174,7 +231,9 @@ export function BranchForm() {
       } else {
         await must(supabase.from("sites").update(row).eq("id", id!));
         await qc.invalidateQueries({ queryKey: qk.sites });
-        setMsg("Saved.");
+        setBase(f);
+        setTried(false);
+        toast("Branch saved");
       }
     } catch (e) {
       setErr(errorText(e));
@@ -183,33 +242,28 @@ export function BranchForm() {
     }
   }
 
+  const pinned = !!(f.lat && f.lng);
+  const bankCode = banks?.find((b) => b.id === f.bank_id)?.code ?? "";
+
   return (
     <>
-      <TopBar back="/o/more/branches" title={isNew ? "Add branch / ATM" : f.name || "Branch"} />
+      <TopBar
+        back="/o/more/branches"
+        title={isNew ? "Add branch / ATM" : f.name || "Branch"}
+        subtitle={isNew ? undefined : [bankCode, siteTypeLabel(f.site_type), f.branch_code && `Code ${f.branch_code}`].filter(Boolean).join(" · ")}
+      />
       <Page className="space-y-4">
         {!admin && <Notice>Only admin can change branch details.</Notice>}
-        <fieldset disabled={!admin} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Bank" required>
-              <Select value={f.bank_id} onChange={(e) => setF({ ...f, bank_id: e.target.value, regional_office_id: "" })}>
-                {banks?.map((b) => (
-                  <option key={b.id} value={b.id}>{b.code}</option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Type">
-              <Select value={f.site_type} onChange={(e) => set("site_type", e.target.value)}>
-                {SITE_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>{t.label}</option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          {admin && (
-            <div className="rounded-lg border border-brand-100 bg-brand-tint/60 p-3">
-              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-accent">
-                <Search className="h-4 w-4" aria-hidden /> {f.lat ? "Change the Google Maps location" : "Find this branch on Google Maps"}
+
+        {admin && (
+          <section className="card overflow-hidden">
+            <div className="bg-gradient-to-br from-brand-tint to-surface p-4">
+              <div className="mb-1 flex items-center gap-2 text-[15px] font-semibold text-ink">
+                <Search className="h-4 w-4 text-accent" aria-hidden /> {pinned ? "Change the Google Maps location" : "Find this branch on Google Maps"}
               </div>
+              <p className="mb-3 text-xs text-ink-muted">
+                Pick the right result: its exact pin, address, city and pincode are filled in for technicians' directions.
+              </p>
               <GooglePlaceSearch
                 initial=""
                 onPick={(d) =>
@@ -219,98 +273,154 @@ export function BranchForm() {
                     address: d.address || x.address,
                     city: d.city ?? x.city,
                     pincode: d.pincode ?? x.pincode,
-                    area: x.area.trim() ? x.area : d.area ?? x.area,
+                    area: x.area.trim() ? x.area : (d.area ?? x.area),
                     lat: d.lat.toFixed(6),
                     lng: d.lng.toFixed(6),
                   }))
                 }
               />
-              <p className="mt-2 text-xs text-ink-muted">Pick the right result: its exact pin, address, city and pincode are filled in for technicians' directions.</p>
             </div>
-          )}
-          <Field label="Branch / ATM name" required>
-            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Bhuj Main Branch" />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Branch code">
-              <Input value={f.branch_code} onChange={(e) => set("branch_code", e.target.value)} />
+          </section>
+        )}
+
+        <fieldset disabled={!admin} className="space-y-4">
+          <FormSection icon={Building2} title="Branch" desc="How it appears in job lists and reports">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Bank" required>
+                <Select value={f.bank_id} onChange={(e) => setF({ ...f, bank_id: e.target.value, regional_office_id: "" })}>
+                  {banks?.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.code}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Type">
+                <Select value={f.site_type} onChange={(e) => set("site_type", e.target.value)}>
+                  {SITE_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Field label="Branch / ATM name" required error={show("name")}>
+              <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Bhuj Main Branch" />
             </Field>
-            <Field label="Area" hint="Used for planning routes">
-              <Input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="e.g. Anjar" />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Branch code">
+                <Input value={f.branch_code} onChange={(e) => set("branch_code", e.target.value)} />
+              </Field>
+              <Field label="Area" hint="For planning routes">
+                <Input value={f.area} onChange={(e) => set("area", e.target.value)} placeholder="e.g. Anjar" />
+              </Field>
+            </div>
+            <Field label="Regional office" hint={ro.length === 0 ? "No regional offices for this bank yet. Add them on the Banks & Branches page." : undefined}>
+              <Select value={f.regional_office_id} onChange={(e) => set("regional_office_id", e.target.value)}>
+                <option value="">— Not set —</option>
+                {ro.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </Select>
             </Field>
-          </div>
-          <Field label="Regional office">
-            <Select value={f.regional_office_id} onChange={(e) => set("regional_office_id", e.target.value)}>
-              <option value="">— Not set —</option>
-              {ro.map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Address">
-            <Textarea rows={2} value={f.address} onChange={(e) => set("address", e.target.value)} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="City">
-              <Input value={f.city} onChange={(e) => set("city", e.target.value)} />
-            </Field>
-            <Field label="Pincode">
-              <Input inputMode="numeric" value={f.pincode} onChange={(e) => set("pincode", e.target.value)} />
-            </Field>
-          </div>
-          <div className={`rounded-lg border p-3 text-sm ${f.lat && f.lng ? "border-success/25 bg-success-tint" : "border-warn/30 bg-warn-tint"}`}>
-            <div className="flex items-start gap-2.5">
-              {f.lat && f.lng ? (
+          </FormSection>
+
+          <FormSection icon={MapPin} title="Address & location" desc="Where technicians go">
+            <div
+              className={`flex items-start gap-2.5 rounded-lg border p-3 text-sm ${pinned ? "border-success/25 bg-success-tint" : "border-warn/30 bg-warn-tint"}`}
+            >
+              {pinned ? (
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
               ) : (
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden />
               )}
               <div className="min-w-0 flex-1">
-                <div className="font-medium text-ink">{f.lat && f.lng ? "Location pinned" : "Location not pinned yet"}</div>
+                <div className="font-medium text-ink">{pinned ? "Location pinned" : "Location not pinned yet"}</div>
                 <p className="text-xs text-ink-muted">
-                  {f.lat && f.lng
-                    ? "Technicians' Directions open Google Maps straight to this pin."
+                  {pinned
+                    ? "Directions open Google Maps straight to this pin."
                     : "Search the branch on Google Maps above. Until then, Directions search by name and address."}
                 </p>
+                {mapsUrl && (
+                  <a
+                    href={mapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="-mb-2 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent"
+                  >
+                    <ExternalLink className="h-4 w-4" aria-hidden /> Check on Google Maps
+                  </a>
+                )}
               </div>
             </div>
-            {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent">
-                <ExternalLink className="h-4 w-4" aria-hidden /> Check on Google Maps
-              </a>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+            <Field label="Address">
+              <Textarea rows={2} value={f.address} onChange={(e) => set("address", e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="City">
+                <Input value={f.city} onChange={(e) => set("city", e.target.value)} />
+              </Field>
+              <Field label="Pincode" error={show("pincode")}>
+                <Input
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={f.pincode}
+                  onChange={(e) => set("pincode", e.target.value.replace(/\D/g, ""))}
+                  placeholder="370001"
+                />
+              </Field>
+            </div>
+          </FormSection>
+
+          <FormSection icon={Contact} title="Contacts" desc="Who to call about a job">
             <Field label="Branch Manager">
               <Input value={f.bm_name} onChange={(e) => set("bm_name", e.target.value)} />
             </Field>
-            <Field label="BM phone">
-              <Input inputMode="tel" value={f.bm_phone} onChange={(e) => set("bm_phone", e.target.value)} />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="BM mobile" error={show("bm_phone")}>
+                <Input type="tel" inputMode="tel" value={f.bm_phone} onChange={(e) => set("bm_phone", e.target.value)} />
+              </Field>
+              <Field label="Branch phone" error={show("contact_phone")}>
+                <Input type="tel" inputMode="tel" value={f.contact_phone} onChange={(e) => set("contact_phone", e.target.value)} />
+              </Field>
+            </div>
+            <Field label="Email" error={show("email")}>
+              <Input type="email" inputMode="email" autoCapitalize="none" value={f.email} onChange={(e) => set("email", e.target.value)} />
             </Field>
-            <Field label="Branch phone">
-              <Input inputMode="tel" value={f.contact_phone} onChange={(e) => set("contact_phone", e.target.value)} />
-            </Field>
-            <Field label="Email">
-              <Input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} />
-            </Field>
-          </div>
-          <Field label="Notes">
-            <Textarea rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Timings, access, key holder…" />
-          </Field>
-          {!isNew && <Toggle checked={f.is_active} onChange={(v) => set("is_active", v)} label="Active" />}
+          </FormSection>
+
+          <FormSection icon={StickyNote} title="Notes">
+            <Textarea rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Timings, access, key holder…" aria-label="Notes" />
+            {!isNew && <Toggle checked={f.is_active} onChange={(v) => set("is_active", v)} label="Active (switch off if closed)" />}
+          </FormSection>
         </fieldset>
-        {err && <ErrorBox message={err} />}
-        {msg && <Notice>{msg}</Notice>}
-        {admin && (
-          <Button full loading={busy} onClick={save}>
-            {isNew ? "Add branch" : "Save"}
-          </Button>
-        )}
+
         {!isNew && <EquipmentList siteId={id!} admin={admin} />}
+
+        {admin && (
+          <StickyActions>
+            {err && <ErrorBox message={err} />}
+            <Button full loading={busy} disabled={!isNew && !dirty} onClick={save}>
+              {isNew ? "Add branch" : dirty ? "Save changes" : "All changes saved"}
+            </Button>
+          </StickyActions>
+        )}
       </Page>
     </>
   );
 }
+
+const EQUIPMENT_ICON: Record<EquipmentType, LucideIcon> = {
+  ac: Snowflake,
+  ups: BatteryCharging,
+  inverter: Zap,
+  battery: Battery,
+  stabilizer: Gauge,
+  other: Wrench,
+};
 
 function EquipmentList({ siteId, admin }: { siteId: string; admin: boolean }) {
   const { data, refetch } = useEquipment(siteId);
@@ -346,43 +456,62 @@ function EquipmentList({ siteId, admin }: { siteId: string; admin: boolean }) {
 
   return (
     <>
-      <SectionTitle
+      <Group
+        title="Equipment at this site"
+        note="Filled into the technician's report automatically."
         action={
           admin && (
             <Button small variant="ghost" onClick={() => setEdit({ equipment_type: "ac", quantity: 1, is_active: true })}>
-              <Plus className="h-4 w-4" /> Add
+              <Plus className="h-4 w-4" aria-hidden /> Add
             </Button>
           )
         }
       >
-        Equipment at this site
-      </SectionTitle>
-      <p className="-mt-1 text-xs text-ink-muted">Filled into the technician's report automatically.</p>
-      <div className="card divide-y divide-ink-line">
-        {(data ?? []).length === 0 && <p className="p-3 text-sm text-ink-muted">No equipment listed yet.</p>}
+        {(data ?? []).length === 0 && (
+          <p className="px-4 py-4 text-sm text-ink-muted">No equipment listed yet.{admin ? " Tap Add to list the ACs, UPS and batteries here." : ""}</p>
+        )}
         {data?.map((e) => (
-          <ListRow
+          <MenuRow
             key={e.id}
+            icon={EQUIPMENT_ICON[e.equipment_type]}
+            tone={e.is_active ? "brand" : "slate"}
             muted={!e.is_active}
+            right={!e.is_active ? <Pill>Not in use</Pill> : undefined}
             title={`${equipmentLabel(e.equipment_type)}${e.quantity > 1 ? ` × ${e.quantity}` : ""}${e.make ? ` · ${e.make}` : ""}`}
             sub={[e.model, e.capacity, e.serial_no && `S/N ${e.serial_no}`].filter(Boolean).join(" · ") || undefined}
             onClick={admin ? () => setEdit(e) : undefined}
           />
         ))}
-      </div>
-      <Sheet open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Edit equipment" : "Add equipment"} footer={<Button full loading={busy} onClick={save}>Save</Button>}>
+      </Group>
+      <Sheet
+        open={!!edit}
+        onClose={() => setEdit(null)}
+        title={edit?.id ? "Edit equipment" : "Add equipment"}
+        footer={
+          <Button full loading={busy} onClick={save}>
+            Save
+          </Button>
+        }
+      >
         {edit && (
           <>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Type">
                 <Select value={edit.equipment_type} onChange={(e) => setEdit({ ...edit, equipment_type: e.target.value as EquipmentType })}>
                   {EQUIPMENT.map((x) => (
-                    <option key={x.value} value={x.value}>{x.label}</option>
+                    <option key={x.value} value={x.value}>
+                      {x.label}
+                    </option>
                   ))}
                 </Select>
               </Field>
               <Field label="Quantity">
-                <Input type="number" min={1} value={edit.quantity ?? 1} onChange={(e) => setEdit({ ...edit, quantity: Math.max(1, Number(e.target.value) || 1) })} />
+                <Input
+                  type="number"
+                  min={1}
+                  value={edit.quantity ?? 1}
+                  onChange={(e) => setEdit({ ...edit, quantity: Math.max(1, Number(e.target.value) || 1) })}
+                />
               </Field>
               <Field label="Make">
                 <Input value={edit.make ?? ""} onChange={(e) => setEdit({ ...edit, make: e.target.value })} />
@@ -443,7 +572,12 @@ export function BranchImport() {
         if (r.regional_office && !known.has(roKey(bankOf(r.bank), r.regional_office)))
           missing.set(roKey(bankOf(r.bank), r.regional_office), { bank_id: bankOf(r.bank), name: r.regional_office });
       if (missing.size) {
-        const created = (await must(supabase.from("regional_offices").insert([...missing.values()]).select())) as { id: string; bank_id: string; name: string }[];
+        const created = (await must(
+          supabase
+            .from("regional_offices")
+            .insert([...missing.values()])
+            .select(),
+        )) as { id: string; bank_id: string; name: string }[];
         created.forEach((c) => known.set(roKey(c.bank_id, c.name), c.id));
         void refetchRos();
       }
@@ -459,7 +593,7 @@ export function BranchImport() {
           city: r.city || null,
           address: r.address || null,
           pincode: r.pincode || null,
-          regional_office_id: r.regional_office ? known.get(roKey(bank_id, r.regional_office)) ?? null : null,
+          regional_office_id: r.regional_office ? (known.get(roKey(bank_id, r.regional_office)) ?? null) : null,
           bm_name: r.bm_name || null,
           bm_phone: r.bm_phone || null,
           contact_phone: r.phone || null,
@@ -509,7 +643,9 @@ export function BranchImport() {
         {done ? (
           <>
             <Notice>{done}</Notice>
-            <Button full onClick={() => navigate("/o/more/branches")}>Done</Button>
+            <Button full onClick={() => navigate("/o/more/branches")}>
+              Done
+            </Button>
           </>
         ) : (
           <Button full loading={busy} disabled={!rows.length || problems.length > 0} onClick={run}>

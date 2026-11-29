@@ -5,7 +5,7 @@ import { qk, useCompany } from "../../shared/lib/data";
 import { errorText, must, signedUrl, supabase } from "../../shared/lib/supabase";
 import { Page, StickyActions, TopBar } from "../../shared/ui/AppShell";
 import { LogoMark } from "../../shared/ui/LogoMark";
-import { FormSection } from "../../shared/ui/settings";
+import { FormSection, scrollToFirstError } from "../../shared/ui/settings";
 import { toast } from "../../shared/ui/toast";
 import { Button, ErrorBox, Field, Input, Spinner, Textarea } from "../../shared/ui/ui";
 
@@ -90,7 +90,7 @@ export default function CompanySettings() {
 
   async function save() {
     setTried(true);
-    if (Object.values(problems).some(Boolean)) return;
+    if (Object.values(problems).some(Boolean)) return scrollToFirstError();
     setBusy(true);
     setErr(null);
     try {

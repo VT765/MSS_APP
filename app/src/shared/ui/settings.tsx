@@ -22,10 +22,25 @@ export const initials = (name: string) =>
     .join("") || "?";
 
 /** Round initials badge for a person */
-export function Avatar({ name, size = "md", tone = "brand", muted, solid }: { name: string; size?: "sm" | "md" | "lg"; tone?: Tone; muted?: boolean; solid?: boolean }) {
+export function Avatar({
+  name,
+  size = "md",
+  tone = "brand",
+  muted,
+  solid,
+}: {
+  name: string;
+  size?: "sm" | "md" | "lg";
+  tone?: Tone;
+  muted?: boolean;
+  solid?: boolean;
+}) {
   const s = size === "lg" ? "h-16 w-16 text-xl" : size === "sm" ? "h-9 w-9 text-xs" : "h-11 w-11 text-sm";
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full font-bold ${s} ${solid ? "bg-brand text-white shadow-raised ring-4 ring-surface" : muted ? tile.slate : tile[tone]}`} aria-hidden>
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-full font-bold ${s} ${solid ? "bg-brand text-white shadow-raised ring-4 ring-surface" : muted ? tile.slate : tile[tone]}`}
+      aria-hidden
+    >
       {initials(name)}
     </span>
   );
@@ -125,4 +140,9 @@ export function FormSection({ icon, title, desc, children }: { icon?: LucideIcon
       <div className="space-y-4">{children}</div>
     </section>
   );
+}
+
+/** After a failed Save: bring the first field message into view */
+export function scrollToFirstError() {
+  requestAnimationFrame(() => document.querySelector("main [role=alert]")?.scrollIntoView({ behavior: "smooth", block: "center" }));
 }
