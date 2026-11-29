@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { drawLogoMark } from "../../shared/pdf/logoMark";
-import { Download, FileStack, Share2 } from "lucide-react";
+import { CheckCircle2, Download, FileStack, Share2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { FormSection, Group, MenuRow } from "../../shared/ui/settings";
 import { useCompany, useRegionalOffices, useBanks } from "../../shared/lib/data";
 import { fmtDate, fmtDateTime, quarterOf, quarterRange, resultLabel, todayIST } from "../../shared/lib/format";
 import { downloadBlob, errorText, must, supabase } from "../../shared/lib/supabase";
@@ -10,7 +12,7 @@ import { downloadFile, shareFile } from "../../shared/lib/device";
 import { fetchJobs } from "../../shared/lib/data";
 import type { Job, QuarterlyPack, ReportResult } from "../../shared/lib/types";
 import { Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, EmptyState, ErrorBox, Field, ListRow, Notice, SectionTitle, Select } from "../../shared/ui/ui";
+import { Button, EmptyState, ErrorBox, Field, Notice, Select } from "../../shared/ui/ui";
 
 const QLABEL = ["", "Apr–Jun", "Jul–Sep", "Oct–Dec", "Jan–Mar"];
 // Indian financial-year quarters: Q1 = Apr–Jun … Q4 = Jan–Mar
@@ -18,6 +20,7 @@ const fyQuarter = (calQ: number) => (calQ === 1 ? 4 : calQ - 1);
 const label = (year: number, quarter: number) => `${QLABEL[fyQuarter(quarter)]} ${year} (FY Q${fyQuarter(quarter)})`;
 
 export default function QuarterlyPacks() {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: company } = useCompany();
   const { data: ros } = useRegionalOffices();
@@ -29,7 +32,12 @@ export default function QuarterlyPacks() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const [result, setResult] = useState<{ blob: Blob; name: string; missing: string[]; count: number } | null>(null);
+  const [result, setResult] = useState<{
+    blob: Blob;
+    name: string;
+    missing: string[];
+    count: number;
+  } | null>(null);
 
   const packs = useQuery({
     queryKey: ["packs"],
@@ -60,14 +68,35 @@ export default function QuarterlyPacks() {
       const [year, quarter] = period.split("-").map(Number);
       const { start, endExclusive } = quarterRange(year, quarter);
       setProgress("Finding completed jobs…");
-      const jobs = (await fetchJobs({ statuses: ["completed"], completedFrom: `${start}T00:00:00+05:30`, completedTo: `${endExclusive}T00:00:00+05:30`, order: "completed", limit: 5000 }))
+      const jobs = (
+        await fetchJobs({
+          statuses: ["completed"],
+          completedFrom: `${start}T00:00:00+05:30`,
+          completedTo: `${endExclusive}T00:00:00+05:30`,
+          order: "completed",
+          limit: 5000,
+        })
+      )
         .filter((j) => j.regional_office_id === ro)
         .sort((a, b) => (a.completed_at ?? "").localeCompare(b.completed_at ?? ""));
       if (!jobs.length) throw new Error("No completed jobs for this regional office in that quarter.");
 
       const reports = (await must(
-        supabase.from("job_reports").select("job_id, version, result, pdf_path, bm_name").in("job_id", jobs.map((j) => j.id)).order("version", { ascending: false }),
-      )) as { job_id: string; version: number; result: ReportResult; pdf_path: string | null; bm_name: string }[];
+        supabase
+          .from("job_reports")
+          .select("job_id, version, result, pdf_path, bm_name")
+          .in(
+            "job_id",
+            jobs.map((j) => j.id),
+          )
+          .order("version", { ascending: false }),
+      )) as {
+        job_id: string;
+        version: number;
+        result: ReportResult;
+        pdf_path: string | null;
+        bm_name: string;
+      }[];
       const latest = new Map<string, (typeof reports)[number]>();
       for (const r of reports) if (!latest.has(r.job_id)) latest.set(r.job_id, r);
 
@@ -99,7 +128,15 @@ export default function QuarterlyPacks() {
       const path = `${company!.id}/packs/${ro}/${year}-Q${quarter}-${Date.now()}.pdf`;
       const up = await supabase.storage.from("company-assets").upload(path, blob, { contentType: "application/pdf" });
       if (up.error) throw up.error;
-      await must(supabase.from("quarterly_packs").insert({ regional_office_id: ro, year, quarter, pdf_path: path, job_count: jobs.length }));
+      await must(
+        supabase.from("quarterly_packs").insert({
+          regional_office_id: ro,
+          year,
+          quarter,
+          pdf_path: path,
+          job_count: jobs.length,
+        }),
+      );
       await qc.invalidateQueries({ queryKey: ["packs"] });
       setResult({ blob, name, missing, count: jobs.length });
     } catch (e) {
@@ -114,32 +151,52 @@ export default function QuarterlyPacks() {
     <>
       <TopBar back="/o/more" title="Quarterly report packs" subtitle="One PDF with every signed report" />
       <Page className="space-y-4">
-        {(ros ?? []).length === 0 && <Notice tone="warn">Add regional offices in More → Banks & Branches (Regional offices), and link branches to them.</Notice>}
-        <Field label="Regional office">
-          <Select value={ro} onChange={(e) => setRo(e.target.value)}>
-            <option value="">Choose…</option>
-            {ros?.filter((r) => r.is_active).map((r) => (
-              <option key={r.id} value={r.id}>{roName(r.id)}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Quarter">
-          <Select value={period} onChange={(e) => setPeriod(e.target.value)}>
-            {periods.map((p) => (
-              <option key={p.value} value={p.value}>{p.label}</option>
-            ))}
-          </Select>
-        </Field>
-        {err && <ErrorBox message={err} />}
-        <Button full loading={busy} onClick={generate}>
-          {busy ? progress || "Working…" : "Make pack"}
-        </Button>
+        {ros && ros.length === 0 && (
+          <Notice tone="warn">
+            No regional offices yet. Add them in{" "}
+            <button type="button" className="font-semibold underline" onClick={() => navigate("/o/more/branches")}>
+              Banks &amp; Branches
+            </button>{" "}
+            and link branches to them.
+          </Notice>
+        )}
+        <FormSection icon={FileStack} title="Make a pack" desc="Every signed report of one regional office for one quarter, in one PDF">
+          <Field label="Regional office">
+            <Select value={ro} onChange={(e) => setRo(e.target.value)}>
+              <option value="">Choose…</option>
+              {ros
+                ?.filter((r) => r.is_active)
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {roName(r.id)}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          <Field label="Quarter">
+            <Select value={period} onChange={(e) => setPeriod(e.target.value)}>
+              {periods.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {err && <ErrorBox message={err} />}
+          <Button full loading={busy} disabled={!ro} onClick={generate}>
+            {busy ? progress || "Working…" : ro ? "Make pack" : "Choose a regional office"}
+          </Button>
+        </FormSection>
         {result && (
-          <div className="card space-y-3 p-4">
-            <div className="font-semibold">Pack ready – {result.count} jobs</div>
+          <div className="card space-y-3 border-success/30 p-4">
+            <div className="flex items-center gap-2 font-semibold text-ink">
+              <CheckCircle2 className="h-5 w-5 text-success" aria-hidden /> Pack ready – {result.count} jobs
+            </div>
             {result.missing.length > 0 && (
               <Notice tone="warn">
-                {result.missing.length} report PDF{result.missing.length > 1 ? "s" : ""} not uploaded yet (still on a technician's phone): {result.missing.join(", ")}. They are listed in the summary; make the pack again later to include them.
+                {result.missing.length} report PDF
+                {result.missing.length > 1 ? "s" : ""} not uploaded yet (still on a technician's phone): {result.missing.join(", ")}. They are listed in the
+                summary; make the pack again later to include them.
               </Notice>
             )}
             <div className="flex gap-2">
@@ -153,25 +210,32 @@ export default function QuarterlyPacks() {
           </div>
         )}
 
-        <SectionTitle>Made earlier</SectionTitle>
-        {packs.data?.length === 0 && <EmptyState icon={<FileStack className="h-10 w-10" />} title="No packs yet" />}
-        <div className="card divide-y divide-ink-line">
-          {packs.data?.map((p) => (
-            <ListRow
-              key={p.id}
-              title={`${roName(p.regional_office_id)} · ${label(p.year, p.quarter)}`}
-              sub={`${p.job_count} jobs · made ${fmtDateTime(p.generated_at)}`}
-              right={<Download className="h-4 w-4 text-accent" />}
-              onClick={async () => {
-                try {
-                  downloadFile(await downloadBlob("company-assets", p.pdf_path), `Service-Pack-${p.year}-Q${p.quarter}.pdf`);
-                } catch (e) {
-                  setErr(errorText(e));
-                }
-              }}
-            />
-          ))}
-        </div>
+        {packs.data?.length === 0 ? (
+          <div className="pt-2">
+            <EmptyState icon={<FileStack className="h-8 w-8" />} title="No packs yet" text="Packs you make are kept here to download again." />
+          </div>
+        ) : (
+          <Group title="Made earlier">
+            {packs.data?.map((p) => (
+              <MenuRow
+                key={p.id}
+                icon={FileStack}
+                tone="green"
+                chevron={false}
+                title={`${roName(p.regional_office_id)} · ${label(p.year, p.quarter)}`}
+                sub={`${p.job_count} jobs · made ${fmtDateTime(p.generated_at)}`}
+                right={<Download className="h-5 w-5 text-accent" aria-label="Download" />}
+                onClick={async () => {
+                  try {
+                    downloadFile(await downloadBlob("company-assets", p.pdf_path), `Service-Pack-${p.year}-Q${p.quarter}.pdf`);
+                  } catch (e) {
+                    setErr(errorText(e));
+                  }
+                }}
+              />
+            ))}
+          </Group>
+        )}
       </Page>
     </>
   );
@@ -203,19 +267,48 @@ async function coverPages(
   let y = 800;
   const header = () => {
     let x = 40;
-    page.drawRectangle({ x: 40, y: y - 16, width: 515, height: 18, color: rgb(0.937, 0.957, 1) });
+    page.drawRectangle({
+      x: 40,
+      y: y - 16,
+      width: 515,
+      height: 18,
+      color: rgb(0.937, 0.957, 1),
+    });
     for (const c of cols) {
-      page.drawText(c.h, { x: x + 3, y: y - 11, size: 8, font: bold, color: brand });
+      page.drawText(c.h, {
+        x: x + 3,
+        y: y - 11,
+        size: 8,
+        font: bold,
+        color: brand,
+      });
       x += c.w;
     }
     y -= 22;
   };
   drawLogoMark(page, 40, y + 14, 30);
-  page.drawText(clean(company), { x: 82, y, size: 16, font: bold, color: brand });
+  page.drawText(clean(company), {
+    x: 82,
+    y,
+    size: 16,
+    font: bold,
+    color: brand,
+  });
   y -= 22;
-  page.drawText("Quarterly service report pack", { x: 40, y, size: 13, font: bold });
+  page.drawText("Quarterly service report pack", {
+    x: 40,
+    y,
+    size: 13,
+    font: bold,
+  });
   y -= 18;
-  page.drawText(clean(`${roLabel}  |  ${period}  |  ${jobs.length} visits`), { x: 40, y, size: 10, font, color: muted });
+  page.drawText(clean(`${roLabel}  |  ${period}  |  ${jobs.length} visits`), {
+    x: 40,
+    y,
+    size: 10,
+    font,
+    color: muted,
+  });
   y -= 14;
   const pm = jobs.filter((j) => j.job_type === "pm").length;
   page.drawText(`Complaints: ${jobs.length - pm}   PM visits: ${pm}   Prepared: ${fmtDate(todayIST())}`, { x: 40, y, size: 10, font, color: muted });
@@ -241,12 +334,30 @@ async function coverPages(
     cells.forEach((c, k) => {
       let t = clean(c);
       while (t.length > 1 && font.widthOfTextAtSize(t, 8.5) > cols[k].w - 6) t = t.slice(0, -2) + "…";
-      page.drawText(t.replace("…", "..."), { x: x + 3, y: y - 9, size: 8.5, font, color: r?.pdf_path ? rgb(0.06, 0.09, 0.17) : muted });
+      page.drawText(t.replace("…", "..."), {
+        x: x + 3,
+        y: y - 9,
+        size: 8.5,
+        font,
+        color: r?.pdf_path ? rgb(0.06, 0.09, 0.17) : muted,
+      });
       x += cols[k].w;
     });
-    page.drawLine({ start: { x: 40, y: y - 14 }, end: { x: 555, y: y - 14 }, thickness: 0.4, color: rgb(0.886, 0.91, 0.941) });
+    page.drawLine({
+      start: { x: 40, y: y - 14 },
+      end: { x: 555, y: y - 14 },
+      thickness: 0.4,
+      color: rgb(0.886, 0.91, 0.941),
+    });
     y -= 17;
   });
   y -= 10;
-  if (y > 60) page.drawText("Each signed service report follows in the same order.", { x: 40, y, size: 9, font, color: muted });
+  if (y > 60)
+    page.drawText("Each signed service report follows in the same order.", {
+      x: 40,
+      y,
+      size: 9,
+      font,
+      color: muted,
+    });
 }

@@ -58,9 +58,9 @@ export function BranchesPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input className="input pl-9" placeholder="Search name, code, area" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <label className="flex min-h-[44px] w-fit items-center gap-2 text-sm text-ink-muted">
-          <input type="checkbox" className="h-5 w-5 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive
-        </label>
+        <div className="card px-4">
+          <Toggle checked={showInactive} onChange={setShowInactive} label="Show closed / inactive branches" />
+        </div>
         {isLoading && <ListSkeleton />}
         {error && !sites && <ErrorBox message={errorText(error)} onRetry={refetch} />}
         {sites && rows.length === 0 && (

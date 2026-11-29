@@ -285,7 +285,7 @@ export function InfoRow({ label, children }: { label: string; children: ReactNod
   );
 }
 
-export function Field({ label, hint, children, required }: { label: string; hint?: string; children: ReactNode; required?: boolean }) {
+export function Field({ label, hint, error, children, required }: { label: string; hint?: string; error?: string | null | false; children: ReactNode; required?: boolean }) {
   // Wrap in <label> only around a single text field. Lists of buttons (branch search,
   // chips, role picker) must not sit inside a <label>: on phones a tap there can go
   // to the label's first control instead of the button you touched.
@@ -300,7 +300,13 @@ export function Field({ label, hint, children, required }: { label: string; hint
         {required && <span className="text-danger"> *</span>}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
+      {error ? (
+        <span role="alert" className="mt-1 block text-xs font-medium text-danger">
+          {error}
+        </span>
+      ) : (
+        hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>
+      )}
     </Wrap>
   );
 }
