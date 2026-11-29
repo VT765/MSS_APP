@@ -8,6 +8,7 @@
 //   update          { user_id, full_name?, phone?, area?, role? }
 //   set_active      { user_id, active }
 //   reset_password  { user_id, password }
+//   change_login_id { user_id, username }        (also used by an admin for their own login)
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const LOGIN_DOMAIN = "maruti.local";
@@ -103,6 +104,27 @@ Deno.serve(async (req) => {
         if (error) return reply(400, { error: error.message });
         if (patch.role) await admin.auth.admin.updateUserById(t.id, { app_metadata: { role: patch.role } });
         return reply(200, { ok: true });
+      }
+
+      case "change_login_id": {
+        const t = await target();
+        const username = str("username").toLowerCase();
+        if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username))
+          return reply(400, { error: "Login ID: 3–30 letters/numbers (a-z, 0-9, . _ -), no spaces" });
+        if (username === t.username) return reply(200, { ok: true, username });
+        const { data: taken } = await admin.from("profiles").select("id").eq("username", username).maybeSingle();
+        if (taken) return reply(409, { error: "This login ID is already used" });
+        // the login itself (email-shaped, never emailed) …
+        const { error: authErr } = await admin.auth.admin.updateUserById(t.id, {
+          email: `${username}@${LOGIN_DOMAIN}`,
+          email_confirm: true,
+          app_metadata: { username },
+        });
+        if (authErr) return reply(400, { error: authErr.message.includes("already") ? "This login ID is already used" : authErr.message });
+        // … and the profile shown in the app
+        const { error } = await admin.from("profiles").update({ username }).eq("id", t.id);
+        if (error) return reply(400, { error: error.message });
+        return reply(200, { ok: true, username });
       }
 
       case "set_active": {
