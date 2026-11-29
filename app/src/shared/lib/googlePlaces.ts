@@ -71,7 +71,7 @@ export async function searchPlaces(input: string, sessionToken: string, signal?:
 
 /** Pin and address of the chosen place (Essentials fields only) */
 export async function placeDetails(placeId: string, sessionToken: string): Promise<PlaceDetails> {
-  type Comp = { longText: string; types: string[] };
+  type Comp = { longText?: string; types?: string[] };
   type Resp = { location?: { latitude: number; longitude: number }; formattedAddress?: string; addressComponents?: Comp[] };
   const r = await call<Resp>(
     `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}&languageCode=en`,
@@ -79,7 +79,14 @@ export async function placeDetails(placeId: string, sessionToken: string): Promi
     "location,formattedAddress,addressComponents",
   );
   if (!r.location) throw new Error("Google has no pin for this place. Pick another result.");
-  const part = (...types: string[]) => r.addressComponents?.find((c) => types.some((t) => c.types.includes(t)))?.longText ?? null;
+  // first address part matching any of the given kinds (Google omits "types" on some parts)
+  const part = (...types: string[]) => {
+    for (const t of types) {
+      const hit = r.addressComponents?.find((c) => (c.types ?? []).includes(t) && c.longText);
+      if (hit) return hit.longText!;
+    }
+    return null;
+  };
   return {
     lat: r.location.latitude,
     lng: r.location.longitude,
