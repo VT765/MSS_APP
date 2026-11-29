@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Building2, ChevronRight, FileStack, Landmark, ListChecks, LogOut, Settings, User, Users, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileStack, Landmark, ListChecks, LogOut, Settings, User, Users, type LucideIcon } from "lucide-react";
 import { useAuth, useMe } from "../../shared/lib/auth";
 import { roleLabel } from "../../shared/lib/format";
 import { Page, TopBar } from "../../shared/ui/AppShell";
@@ -10,8 +10,7 @@ export default function MorePage() {
   const navigate = useNavigate();
   const admin = me.role === "admin";
   const items: { to: string; label: string; sub: string; icon: LucideIcon; adminOnly?: boolean }[] = [
-    { to: "/o/more/branches", label: "Branches & ATMs", sub: "Sites, BM details, GPS, equipment", icon: Building2 },
-    { to: "/o/more/banks", label: "Banks & regional offices", sub: "SBI, BOB and their regional offices", icon: Landmark },
+    { to: "/o/more/branches", label: "Banks & Branches", sub: "Banks, regional offices, branches & ATMs, equipment", icon: Landmark },
     { to: "/o/more/quarterly", label: "Quarterly report packs", sub: "All signed reports for a regional office", icon: FileStack },
     { to: "/o/more/users", label: "Users & roles", sub: "Technicians, office staff, passwords", icon: Users, adminOnly: true },
     { to: "/o/more/options", label: "Report dropdowns", sub: "Faults, work done, parts, reasons", icon: ListChecks, adminOnly: true },

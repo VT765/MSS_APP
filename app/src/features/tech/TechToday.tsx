@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, BriefcaseBusiness, ChevronRight, History, MapPin, Navigation, Phone } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { useJobs } from "../../shared/lib/data";
-import { addDays, dateIST, equipmentLabel, fmtDate, mapsLink, telLink, todayIST } from "../../shared/lib/format";
+import { addDays, dateIST, equipmentLabel, mapsLink, telLink, todayIST } from "../../shared/lib/format";
 import { errorText } from "../../shared/lib/supabase";
 import type { Job } from "../../shared/lib/types";
 import { useOutbox } from "../../shared/offline/outbox";
 import { Page, TopBar } from "../../shared/ui/AppShell";
+import { HomeHeader } from "../../shared/ui/HomeHeader";
 import { Chips, EmptyState, ErrorBox, SectionTitle, ListSkeleton, StatusBadge } from "../../shared/ui/ui";
 import { JobCard } from "../jobs/JobCard";
 import { effectiveStatus } from "../jobs/actions";
@@ -39,13 +40,18 @@ export default function TechToday() {
   const later = open.filter((x) => x.job.scheduled_date && x.job.scheduled_date > today);
   const doneCount = (doneToday?.length ?? 0) + (withStatus.length - open.length);
 
-  const hour = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
-  const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-
   return (
     <>
-      <TopBar title={`${hello}, ${me.full_name.split(" ")[0]}`} subtitle={fmtDate(today)} />
-      <Page>
+      <HomeHeader name={me.full_name} profilePath="/t/profile">
+        {data
+          ? now.length
+            ? `${now.length} job${now.length > 1 ? "s" : ""} to do today${doneCount ? ` · ${doneCount} done` : ""}`
+            : doneCount
+              ? `All done for today · ${doneCount} completed`
+              : "No jobs yet today"
+          : "Loading your jobs…"}
+      </HomeHeader>
+      <Page className="-mt-9 pt-0">
         {isLoading && <ListSkeleton />}
         {error && !data && <ErrorBox message={errorText(error)} onRetry={refetch} />}
         {data && (

@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, Crosshair, Plus, Search, Upload } from "lucide-react";
+import { Building2, ExternalLink, MapPin, Plus, Search, Upload } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { qk, useBanks, useEquipment, useRegionalOffices, useSites } from "../../shared/lib/data";
-import { EQUIPMENT, SITE_TYPES, equipmentLabel, siteTypeLabel } from "../../shared/lib/format";
+import { EQUIPMENT, SITE_TYPES, equipmentLabel, mapsLink, siteTypeLabel } from "../../shared/lib/format";
 import { errorText, must, supabase } from "../../shared/lib/supabase";
-import { parseCsv, requirePosition } from "../../shared/lib/device";
+import { parseCsv } from "../../shared/lib/device";
 import type { Equipment, EquipmentType, Site, SiteType } from "../../shared/lib/types";
 import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
+import { BanksSection } from "./Banks";
 import { toast } from "../../shared/ui/toast";
-import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, Pill, SectionTitle, Select, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
+import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, SectionTitle, Select, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
 
 export function BranchesPage() {
   const me = useMe();
@@ -37,8 +38,8 @@ export function BranchesPage() {
     <>
       <TopBar
         back="/o/more"
-        title="Branches & ATMs"
-        subtitle={sites ? `${sites.filter((s) => s.is_active).length} active` : undefined}
+        title="Banks & Branches"
+        subtitle={sites ? `${sites.filter((s) => s.is_active).length} active branches & ATMs` : undefined}
         right={
           admin && (
             <Button small variant="ghost" onClick={() => navigate("/o/more/branches/import")}>
@@ -48,21 +49,17 @@ export function BranchesPage() {
         }
       />
       <Page className="space-y-3">
+        <BanksSection selected={bank} onSelect={setBank} />
+        <h2 className="pt-2 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">
+          Branches &amp; ATMs{bank ? ` · ${code(bank)}` : ""} <span className="num font-normal">({rows.length})</span>
+        </h2>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input className="input pl-9" placeholder="Search name, code, area" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="flex items-center gap-2">
-          <Select value={bank} onChange={(e) => setBank(e.target.value)} aria-label="Bank">
-            <option value="">All banks</option>
-            {banks?.map((b) => (
-              <option key={b.id} value={b.id}>{b.code}</option>
-            ))}
-          </Select>
-          <label className="flex shrink-0 items-center gap-2 text-sm">
-            <input type="checkbox" className="h-4 w-4 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Inactive
-          </label>
-        </div>
+        <label className="flex min-h-[44px] w-fit items-center gap-2 text-sm text-ink-muted">
+          <input type="checkbox" className="h-5 w-5 accent-brand" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive
+        </label>
         {isLoading && <ListSkeleton />}
         {error && !sites && <ErrorBox message={errorText(error)} onRetry={refetch} />}
         {sites && rows.length === 0 && (
@@ -75,7 +72,6 @@ export function BranchesPage() {
               muted={!s.is_active}
               title={`${code(s.bank_id)} · ${s.name}`}
               sub={[siteTypeLabel(s.site_type), s.branch_code && `Code ${s.branch_code}`, s.area].filter(Boolean).join(" · ")}
-              right={s.lat == null ? <Pill tone="amber">No GPS</Pill> : undefined}
               onClick={() => navigate(`/o/more/branches/${s.id}`)}
             />
           ))}
@@ -119,7 +115,6 @@ export function BranchForm() {
   const site = sites?.find((s) => s.id === id);
   const [f, setF] = useState(emptySite);
   const [busy, setBusy] = useState(false);
-  const [gpsBusy, setGpsBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -135,6 +130,12 @@ export function BranchForm() {
 
   if (!isNew && !site) return sites ? <Page><ErrorBox message="Branch not found" /></Page> : <Spinner />;
   const ro = (ros ?? []).filter((r) => r.bank_id === f.bank_id && r.is_active);
+  const bankName = banks?.find((b) => b.id === f.bank_id)?.name ?? "";
+  const mapsUrl = mapsLink(
+    f.lat ? Number(f.lat) : null,
+    f.lng ? Number(f.lng) : null,
+    [bankName, f.name, f.address, f.city, f.pincode].filter((x) => x && String(x).trim()).join(", ") || null,
+  );
   const set = (k: keyof typeof emptySite, v: string | boolean) => setF({ ...f, [k]: v });
 
   async function save() {
@@ -232,33 +233,24 @@ export function BranchForm() {
               <Input inputMode="numeric" value={f.pincode} onChange={(e) => set("pincode", e.target.value)} />
             </Field>
           </div>
-          <Field label="Location (GPS)" hint="Stand at the branch and tap the button. Used to confirm technician visits.">
-            <div className="flex gap-2">
-              <Input inputMode="decimal" value={f.lat} onChange={(e) => set("lat", e.target.value)} placeholder="Latitude" />
-              <Input inputMode="decimal" value={f.lng} onChange={(e) => set("lng", e.target.value)} placeholder="Longitude" />
+          <div className="rounded-lg border border-ink-line bg-muted/60 p-3 text-sm">
+            <div className="flex items-start gap-2.5">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium text-ink">Location</div>
+                <p className="text-xs text-ink-muted">
+                  {f.lat && f.lng
+                    ? "Saved from the technician's first visit. Directions open Google Maps straight to it."
+                    : "Directions find the branch on Google Maps by name and address. The exact pin is saved automatically the first time a technician taps “Reached” here."}
+                </p>
+              </div>
             </div>
-          </Field>
-          {admin && (
-            <Button
-              variant="secondary"
-              small
-              loading={gpsBusy}
-              onClick={async () => {
-                setGpsBusy(true);
-                setErr(null);
-                try {
-                  const p = await requirePosition();
-                  setF({ ...f, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
-                } catch (e) {
-                  setErr(errorText(e));
-                } finally {
-                  setGpsBusy(false);
-                }
-              }}
-            >
-              <Crosshair className="h-4 w-4" /> Use my current location
-            </Button>
-          )}
+            {mapsUrl && (
+              <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent">
+                <ExternalLink className="h-4 w-4" aria-hidden /> Check on Google Maps
+              </a>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Branch Manager">
               <Input value={f.bm_name} onChange={(e) => set("bm_name", e.target.value)} />
@@ -386,7 +378,7 @@ function EquipmentList({ siteId, admin }: { siteId: string; admin: boolean }) {
 }
 
 const CSV_HELP =
-  "bank,branch_code,name,type,area,city,address,pincode,regional_office,bm_name,bm_phone,phone,lat,lng\nSBI,00123,Bhuj Main Branch,branch,Bhuj,Bhuj,Station Road,370001,RBO Bhuj,R. Patel,9800000000,,23.2420,69.6669";
+  "bank,branch_code,name,type,area,city,address,pincode,regional_office,bm_name,bm_phone,phone\nSBI,00123,Bhuj Main Branch,branch,Bhuj,Bhuj,Station Road,370001,RBO Bhuj,R. Patel,9800000000,";
 
 export function BranchImport() {
   const navigate = useNavigate();

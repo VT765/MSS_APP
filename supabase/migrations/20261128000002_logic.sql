@@ -475,6 +475,10 @@ begin
     raise exception 'Cannot mark reached now (status: %)', j.status;
   end if;
   select public.distance_m(p_lat, p_lng, s.lat, s.lng) into v_dist from public.sites s where s.id = j.site_id;
+  -- branch has no saved location yet: learn it from the technician's first arrival
+  if v_dist is null and p_lat is not null and p_lng is not null then
+    update public.sites set lat = p_lat, lng = p_lng where id = j.site_id and lat is null;
+  end if;
   perform public._event(j, 'reached', 'reached',
     case when v_dist is not null then format('%s m from branch location', v_dist) end,
     p_at, p_lat, p_lng, p_client_ref);

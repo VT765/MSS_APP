@@ -144,6 +144,17 @@ select t.expect_error($$update public.job_reports set bm_name = 'Someone else'$$
 select t.expect_error($$delete from public.job_reports$$, 'signed report cannot be deleted');
 set role authenticated;
 
+-- ---------- Branch location learned from the first visit ----------
+select t.login(:'office');
+select id as c2 from public.create_complaint(:'mundra', 'ac', 'AC not cooling', 'call', null, null, 'normal', :'tech1', current_date) \gset
+select t.login(:'tech1');
+select t.check((select lat from public.sites where id = :'mundra') is null, 'Mundra ATM has no saved location yet');
+select status from public.mark_reached(:'c2', 22.8390, 69.7210, now(), gen_random_uuid()) \gset
+select t.check((select lat from public.sites where id = :'mundra') = 22.8390, 'first Reached saves the branch location');
+select status from public.put_on_hold(:'c2', 'Part not available', null, now(), gen_random_uuid()) \gset
+select status from public.mark_reached(:'c2', 22.9000, 69.8000, now(), gen_random_uuid()) \gset
+select t.check((select lat from public.sites where id = :'mundra') = 22.8390, 'later visits do not move a saved location');
+
 -- ---------- Office: reopen → corrected version ----------
 select t.login(:'office');
 select status from public.reopen_job(:'c1', 'BM asked to correct the part quantity') \gset
@@ -175,7 +186,7 @@ select t.check((select note from public.job_events where job_id = :'pm1' and eve
 
 -- ---------- Admin ----------
 select t.login(:'admin');
-select t.check((select count(*) from public.job_list) = 5, 'admin sees all jobs');
+select t.check((select count(*) from public.job_list) = 6, 'admin sees all jobs');
 select t.check((select pm_done from public.amc_overview where id = :'amc') = 1, 'AMC overview counts completed PM');
 select t.check((select pm_total from public.amc_overview where id = :'amc') = 4, 'AMC overview counts PM visits');
 update public.amc_contracts set pm_visits = 6 where id = :'amc';

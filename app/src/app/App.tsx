@@ -15,7 +15,6 @@ import PmPlanner from "../features/office/PmPlanner";
 import AmcPage, { AmcForm } from "../features/amc/AmcPage";
 import MorePage from "../features/settings/MorePage";
 import { BranchForm, BranchesPage, BranchImport } from "../features/masters/Branches";
-import BanksPage from "../features/masters/Banks";
 import UsersPage from "../features/users/UsersPage";
 import ReportOptionsPage from "../features/settings/ReportOptions";
 import CompanySettings from "../features/settings/CompanySettings";
@@ -85,7 +84,7 @@ export default function App() {
         <Route path="/o/more/branches" element={<BranchesPage />} />
         <Route path="/o/more/branches/:id" element={<BranchForm />} />
         {admin && <Route path="/o/more/branches/import" element={<BranchImport />} />}
-        <Route path="/o/more/banks" element={<BanksPage />} />
+        <Route path="/o/more/banks" element={<Navigate to="/o/more/branches" replace />} />
         <Route path="/o/more/quarterly" element={<QuarterlyPacks />} />
         <Route path="/o/more/profile" element={<ProfilePage />} />
         {admin && <Route path="/o/more/users" element={<UsersPage />} />}

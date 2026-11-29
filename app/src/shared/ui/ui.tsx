@@ -159,7 +159,9 @@ export function StatCard({
   onClick,
   icon,
   tone = "brand",
+  compact,
 }: {
+  compact?: boolean; // smaller tile for a 3-across grid
   label: string;
   value: number | string | undefined;
   alert?: boolean;
@@ -174,6 +176,19 @@ export function StatCard({
     success: "bg-success-tint text-success",
     ink: "bg-muted text-ink",
   }[tone];
+  if (compact)
+    return (
+      <button onClick={onClick} className="card press relative flex min-h-[84px] flex-col justify-between p-2.5 text-left hover:shadow-raised">
+        <div className="flex items-center justify-between">
+          {icon && <span className={`flex h-7 w-7 items-center justify-center rounded-md ${iconTone}`} aria-hidden>{icon}</span>}
+          {alert && <span className="h-2 w-2 rounded-full bg-danger ring-[3px] ring-danger-tint" aria-label="Needs attention" />}
+        </div>
+        <div>
+          <div className="num text-xl font-bold leading-tight text-ink">{value ?? <Skeleton className="h-6 w-6" />}</div>
+          <div className="text-[11px] font-medium leading-tight text-ink-muted">{label}</div>
+        </div>
+      </button>
+    );
   return (
     <button onClick={onClick} className="card press relative flex min-h-[92px] flex-col justify-between p-3.5 text-left hover:shadow-raised">
       <div className="flex items-start justify-between">

@@ -59,7 +59,7 @@ export function BranchPicker({ value, onChange, locked }: { value: string | null
       getLabel={(s) => `${code(s.bank_id)} · ${s.name}`}
       getSub={(s) => [s.branch_code && `Code ${s.branch_code}`, s.area, s.city].filter(Boolean).join(" · ")}
       placeholder="Type branch name, code or area"
-      emptyText="No branch matches. Check the spelling or add it in More → Branches."
+      emptyText="No branch matches. Check the spelling or add it in More → Banks & Branches."
     />
   );
 }

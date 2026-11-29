@@ -3,9 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { AlertOctagon, CalendarClock, CalendarDays, CheckCircle2, CircleDot, FileWarning, PauseCircle, Plus } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { useDashboard, useJobs, useTechnicians } from "../../shared/lib/data";
-import { fmtDate, todayIST } from "../../shared/lib/format";
+import { todayIST } from "../../shared/lib/format";
 import { errorText } from "../../shared/lib/supabase";
-import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
+import { Fab, Page } from "../../shared/ui/AppShell";
+import { HomeHeader } from "../../shared/ui/HomeHeader";
 import { EmptyState, ErrorBox, SectionTitle, StatCard, StatusBadge } from "../../shared/ui/ui";
 import { JobCard } from "../jobs/JobCard";
 import { Link } from "react-router-dom";
@@ -32,20 +33,18 @@ export default function OfficeHome() {
 
   return (
     <>
-      <TopBar title="Maruti Sales & Service" subtitle={fmtDate(today)} />
-      <Page>
-        <div className="mb-4">
-          <p className="text-sm text-ink-muted">{greeting()},</p>
-          <h2 className="text-xl font-bold text-ink">{me.full_name.split(" ")[0]}</h2>
-        </div>
+      <HomeHeader name={me.full_name} profilePath="/o/more/profile">
+        {c ? summary(c) : "Loading today's work…"}
+      </HomeHeader>
+      <Page className="-mt-9 pt-0">
         {error && <ErrorBox message={errorText(error)} />}
-        <div className="grid grid-cols-2 gap-2">
-          <StatCard label="New complaints" value={c?.new_complaints} alert={!!c?.new_complaints} icon={<CircleDot className="h-5 w-5" />} tone="ink" onClick={() => navigate("/o/jobs?f=new")} />
-          <StatCard label="On hold" value={c?.on_hold} alert={!!c?.on_hold} icon={<PauseCircle className="h-5 w-5" />} tone="warn" onClick={() => navigate("/o/jobs?f=on_hold")} />
-          <StatCard label="Planned today" value={c?.today_planned} icon={<CalendarDays className="h-5 w-5" />} onClick={() => navigate("/o/jobs?f=today")} />
-          <StatCard label="Completed today" value={c?.completed_today} icon={<CheckCircle2 className="h-5 w-5" />} tone="success" onClick={() => navigate("/o/jobs?f=completed")} />
-          <StatCard label="PM overdue" value={c?.pm_overdue} alert={!!c?.pm_overdue} icon={<AlertOctagon className="h-5 w-5" />} tone="danger" onClick={() => navigate("/o/pm?w=overdue")} />
-          <StatCard label="PM due this month" value={c?.pm_due_month} icon={<CalendarClock className="h-5 w-5" />} onClick={() => navigate("/o/pm?w=month")} />
+        <div className="grid grid-cols-3 gap-2">
+          <StatCard compact label="New complaints" value={c?.new_complaints} alert={!!c?.new_complaints} icon={<CircleDot className="h-4 w-4" />} tone="ink" onClick={() => navigate("/o/jobs?f=new")} />
+          <StatCard compact label="On hold" value={c?.on_hold} alert={!!c?.on_hold} icon={<PauseCircle className="h-4 w-4" />} tone="warn" onClick={() => navigate("/o/jobs?f=on_hold")} />
+          <StatCard compact label="Planned today" value={c?.today_planned} icon={<CalendarDays className="h-4 w-4" />} onClick={() => navigate("/o/jobs?f=today")} />
+          <StatCard compact label="Completed today" value={c?.completed_today} icon={<CheckCircle2 className="h-4 w-4" />} tone="success" onClick={() => navigate("/o/jobs?f=completed")} />
+          <StatCard compact label="PM overdue" value={c?.pm_overdue} alert={!!c?.pm_overdue} icon={<AlertOctagon className="h-4 w-4" />} tone="danger" onClick={() => navigate("/o/pm?w=overdue")} />
+          <StatCard compact label="PM due this month" value={c?.pm_due_month} icon={<CalendarClock className="h-4 w-4" />} onClick={() => navigate("/o/pm?w=month")} />
         </div>
         {!!c?.amc_expiring_30d && (
           <button onClick={() => navigate("/o/amc?f=expiring")} className="press mt-2 flex min-h-[52px] w-full items-center gap-3 rounded-lg border border-warn/30 bg-warn-tint p-3 text-left text-sm text-warn">
@@ -108,10 +107,6 @@ export default function OfficeHome() {
   );
 }
 
-function greeting() {
-  const h = Number(new Date().toLocaleString("en-IN", { hour: "numeric", hour12: false, timeZone: "Asia/Kolkata" }));
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
 
 const initials = (name: string) =>
   name
@@ -120,3 +115,13 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+
+/** One friendly line under the greeting, e.g. "3 new complaints · 2 jobs planned today" */
+function summary(c: { new_complaints: number; today_planned: number; on_hold: number }) {
+  const parts = [
+    c.new_complaints ? `${c.new_complaints} new complaint${c.new_complaints > 1 ? "s" : ""}` : null,
+    c.today_planned ? `${c.today_planned} job${c.today_planned > 1 ? "s" : ""} planned today` : null,
+    c.on_hold ? `${c.on_hold} on hold` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "All clear – nothing waiting right now.";
+}

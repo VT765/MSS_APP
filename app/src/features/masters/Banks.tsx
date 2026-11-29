@@ -1,18 +1,22 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil, Plus } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { qk, useBanks, useRegionalOffices, useSites } from "../../shared/lib/data";
 import { errorText, must, supabase } from "../../shared/lib/supabase";
 import type { Bank, RegionalOffice } from "../../shared/lib/types";
-import { Page, TopBar } from "../../shared/ui/AppShell";
-import { Button, ErrorBox, Field, Input, ListRow, Pill, SectionTitle, Select, Sheet, Spinner, Toggle } from "../../shared/ui/ui";
+import { Button, ErrorBox, Field, Input, ListRow, Pill, Select, Sheet, Toggle } from "../../shared/ui/ui";
 
-export default function BanksPage() {
+/**
+ * Top of the Banks & Branches screen: pick a bank (filters the branch list below),
+ * edit it, and manage its regional offices. Admin edits; office staff view.
+ */
+export function BanksSection({ selected, onSelect }: { selected: string; onSelect: (bankId: string) => void }) {
   const me = useMe();
   const admin = me.role === "admin";
   const qc = useQueryClient();
-  const { data: banks, isLoading } = useBanks();
+  const { data: banks } = useBanks();
+  const [showOffices, setShowOffices] = useState(false);
   const { data: ros } = useRegionalOffices();
   const { data: sites } = useSites();
   const [bank, setBank] = useState<Partial<Bank> | null>(null);
@@ -66,44 +70,86 @@ export default function BanksPage() {
     }
   }
 
+  const current = banks?.find((b) => b.id === selected);
+  const offices = (ros ?? []).filter((r) => !selected || r.bank_id === selected);
+  const total = sites?.filter((s) => s.is_active).length ?? 0;
+
   return (
     <>
-      <TopBar back="/o/more" title="Banks & regional offices" />
-      <Page>
-        {isLoading && <Spinner />}
-        <SectionTitle action={admin && <Button small variant="ghost" onClick={() => { setErr(null); setBank({ is_active: true }); }}><Plus className="h-4 w-4" /> Bank</Button>}>
-          Banks
-        </SectionTitle>
-        <div className="card divide-y divide-ink-line">
-          {banks?.map((b) => (
-            <ListRow
-              key={b.id}
-              muted={!b.is_active}
-              title={`${b.code} · ${b.name}`}
-              sub={`${count((s) => s.bank_id === b.id)} active sites`}
-              onClick={admin ? () => { setErr(null); setBank(b); } : undefined}
-            />
-          ))}
-        </div>
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup" aria-label="Bank">
+        <button type="button" role="radio" aria-checked={!selected} onClick={() => onSelect("")} className={`chip ${!selected ? "chip-on" : "chip-off"}`}>
+          All banks <span className="num opacity-70">{total}</span>
+        </button>
+        {banks?.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            role="radio"
+            aria-checked={selected === b.id}
+            onClick={() => onSelect(b.id)}
+            className={`chip ${selected === b.id ? "chip-on" : "chip-off"} ${b.is_active ? "" : "opacity-60"}`}
+          >
+            {b.code} <span className="num opacity-70">{count((s) => s.bank_id === b.id)}</span>
+          </button>
+        ))}
+        {admin && (
+          <button type="button" onClick={() => { setErr(null); setBank({ is_active: true }); }} className="chip chip-off border-dashed text-accent">
+            <Plus className="h-4 w-4" aria-hidden /> Bank
+          </button>
+        )}
+      </div>
 
-        <SectionTitle action={admin && <Button small variant="ghost" onClick={() => { setErr(null); setRo({ bank_id: banks?.[0]?.id, is_active: true }); }}><Plus className="h-4 w-4" /> Office</Button>}>
-          Regional offices
-        </SectionTitle>
-        <p className="-mt-1 mb-2 text-xs text-ink-muted">Quarterly report packs are made for each regional office.</p>
-        <div className="card divide-y divide-ink-line">
-          {(ros ?? []).length === 0 && <p className="p-3 text-sm text-ink-muted">None yet.</p>}
-          {ros?.map((r) => (
-            <ListRow
-              key={r.id}
-              muted={!r.is_active}
-              title={r.name}
-              sub={[banks?.find((b) => b.id === r.bank_id)?.code, r.city, `${count((s) => s.regional_office_id === r.id)} sites`].filter(Boolean).join(" · ")}
-              right={!r.email ? <Pill>No email</Pill> : undefined}
-              onClick={admin ? () => { setErr(null); setRo(r); } : undefined}
-            />
-          ))}
-        </div>
-      </Page>
+      <div className="card mt-3 overflow-hidden">
+        {current && (
+          <div className="flex items-center justify-between gap-2 border-b border-ink-line px-4 py-3">
+            <div className="min-w-0">
+              <div className="truncate font-semibold">{current.name}</div>
+              <div className="text-xs text-ink-muted">Job numbers use “{current.code}”{current.is_active ? "" : " · inactive"}</div>
+            </div>
+            {admin && (
+              <Button small variant="ghost" onClick={() => { setErr(null); setBank(current); }} aria-label={`Edit ${current.code}`}>
+                <Pencil className="h-4 w-4" /> Edit
+              </Button>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowOffices(!showOffices)}
+          aria-expanded={showOffices}
+          className="flex min-h-[52px] w-full items-center justify-between px-4 text-left text-sm font-semibold hover:bg-muted"
+        >
+          <span>
+            Regional offices <span className="num font-normal text-ink-muted">({offices.length})</span>
+          </span>
+          {showOffices ? <ChevronUp className="h-4 w-4 text-ink-muted" aria-hidden /> : <ChevronDown className="h-4 w-4 text-ink-muted" aria-hidden />}
+        </button>
+        {showOffices && (
+          <div className="divide-y divide-ink-line border-t border-ink-line">
+            <p className="px-4 py-2 text-xs text-ink-muted">Quarterly report packs are made for each regional office.</p>
+            {offices.length === 0 && <p className="px-4 py-3 text-sm text-ink-muted">None yet.</p>}
+            {offices.map((r) => (
+              <ListRow
+                key={r.id}
+                muted={!r.is_active}
+                title={r.name}
+                sub={[!selected && banks?.find((b) => b.id === r.bank_id)?.code, r.city, `${count((s) => s.regional_office_id === r.id)} sites`].filter(Boolean).join(" · ")}
+                right={!r.email ? <Pill>No email</Pill> : undefined}
+                onClick={admin ? () => { setErr(null); setRo(r); } : undefined}
+              />
+            ))}
+            {admin && (
+              <button
+                type="button"
+                onClick={() => { setErr(null); setRo({ bank_id: selected || banks?.[0]?.id, is_active: true }); }}
+                className="flex min-h-[52px] w-full items-center gap-2 px-4 text-sm font-semibold text-accent hover:bg-muted"
+              >
+                <Plus className="h-4 w-4" aria-hidden /> Add regional office
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       <Sheet open={!!bank} onClose={() => setBank(null)} title={bank?.id ? "Edit bank" : "Add bank"} footer={<Button full loading={busy} onClick={saveBank}>Save</Button>}>
         {bank && (

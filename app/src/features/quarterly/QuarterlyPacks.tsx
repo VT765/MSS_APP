@@ -114,7 +114,7 @@ export default function QuarterlyPacks() {
     <>
       <TopBar back="/o/more" title="Quarterly report packs" subtitle="One PDF with every signed report" />
       <Page className="space-y-4">
-        {(ros ?? []).length === 0 && <Notice tone="warn">Add regional offices in More → Banks & regional offices, and link branches to them.</Notice>}
+        {(ros ?? []).length === 0 && <Notice tone="warn">Add regional offices in More → Banks & Branches (Regional offices), and link branches to them.</Notice>}
         <Field label="Regional office">
           <Select value={ro} onChange={(e) => setRo(e.target.value)}>
             <option value="">Choose…</option>
