@@ -78,7 +78,7 @@ function SyncBar() {
 export function TopBar({ title, subtitle, back, right }: { title: string; subtitle?: string; back?: boolean | string; right?: ReactNode }) {
   const navigate = useNavigate();
   return (
-    <header className="sticky top-0 z-10 border-b border-ink-line/70 bg-surface/90 backdrop-blur">
+    <header className="pt-safe sticky top-0 z-10 border-b border-ink-line/70 bg-surface/90 backdrop-blur">
       <div className="flex min-h-[60px] items-center gap-1 px-4">
         {back && (
           <button

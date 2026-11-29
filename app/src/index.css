@@ -18,6 +18,7 @@
   --line-strong: 203 213 225;
   --faint: 100 116 139;
   --canvas: 244 246 251;
+  --statusbar: 30 58 138;
   --surface: 255 255 255;
   --muted: 241 245 249;
   --muted-strong: 226 232 240;
@@ -47,6 +48,7 @@
   --line-strong: 59 72 102;
   --faint: 128 144 168;
   --canvas: 11 18 32;
+  --statusbar: 11 18 32;
   --surface: 19 28 46;
   --muted: 27 37 56;
   --muted-strong: 37 49 72;
@@ -123,6 +125,17 @@
 
 .pt-safe {
   padding-top: env(safe-area-inset-top);
+}
+/* Installed iPhone app: the page draws under the status bar (black-translucent),
+   so paint that strip in the brand colour. Without this iOS shows a light, faded band. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top);
+  background: rgb(var(--statusbar));
+  z-index: 70;
+  pointer-events: none;
 }
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
