@@ -98,7 +98,7 @@ export default function JobsPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input
             type="search"
-            className="input pl-9 pr-11"
+            className="input pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden"
             placeholder="Search job no., branch, problem, technician"
             aria-label="Search jobs"
             value={q}

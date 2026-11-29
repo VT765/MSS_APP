@@ -225,8 +225,17 @@ export function Chips<T extends string>({
   value: T;
   onChange: (v: T) => void;
 }) {
+  // keep the selected chip in view (e.g. "Completed" is off-screen on a phone)
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = row.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    const box = row.current;
+    if (!on || !box) return;
+    if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth)
+      box.scrollTo({ left: on.offsetLeft - 16, behavior: "smooth" });
+  }, [value]);
   return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup">
+    <div ref={row} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup">
       {options.map((o) => (
         <button
           type="button"

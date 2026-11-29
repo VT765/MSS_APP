@@ -153,7 +153,10 @@ function ReportFlowInner({ job }: { job: Job }) {
     const gs = groups ?? [];
     setGroups(gs.some((g) => g.type === type) ? gs.filter((g) => g.type !== type) : [...gs, { type, units: [blankUnit(type)] }]);
   };
-  const setGroup = (type: EquipmentType, units: ReportItem[]) => setGroups((groups ?? []).map((g) => (g.type === type ? { ...g, units } : g)));
+  const setGroup = (type: EquipmentType, units: ReportItem[]) => {
+    setErr(null); // the message was about this form; hide it once they act on it
+    setGroups((groups ?? []).map((g) => (g.type === type ? { ...g, units } : g)));
+  };
 
   const partOptions = useMemo(() => [...new Set(items.flatMap((it) => optionsFor(options, "part", it.equipment_type)))], [items, options]);
 
@@ -392,7 +395,7 @@ function ReportFlowInner({ job }: { job: Job }) {
         {restored && groups && (
           <div className="flex items-center justify-between gap-2 rounded border border-ink-line bg-surface px-3 py-1.5 text-sm">
             <span className="text-ink-muted">Your unfinished report was restored.</span>
-            <Button small variant="ghost" onClick={startOver}>
+            <Button small variant="ghost" className="shrink-0 whitespace-nowrap" onClick={startOver}>
               Start over
             </Button>
           </div>
@@ -434,7 +437,7 @@ function ReportFlowInner({ job }: { job: Job }) {
         <SectionTitle>Signing by</SectionTitle>
         <div className="space-y-3">
           <Field label="Contact person name" required>
-            <Input id="contact-name" autoComplete="off" value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Name of the person who will sign" />
+            <Input id="contact-name" autoComplete="off" value={contactName} onChange={(e) => { setContactName(e.target.value); setErr(null); }} placeholder="Name of the person who will sign" />
           </Field>
           <div>
             <div className="label">
