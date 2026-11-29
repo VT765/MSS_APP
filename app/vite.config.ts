@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  // VITE_* settings plus the Google key under the name GOOGLE_API_KEY (nothing else starting with GOOGLE_)
+  envPrefix: ["VITE_", "GOOGLE_API_KEY"],
   plugins: [
     react(),
     VitePWA({

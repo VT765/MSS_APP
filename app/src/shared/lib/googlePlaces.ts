@@ -2,7 +2,7 @@
 // The key is public by design: it must be restricted in Google Cloud to this app's
 // web address and to Places API (New) only. Only "Essentials" fields are requested,
 // which stay inside Google's free monthly allowance.
-const KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined;
+const KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY || import.meta.env.GOOGLE_API_KEY) as string | undefined;
 export const placesEnabled = Boolean(KEY);
 
 // Kutch and nearby (biases results here, still allows elsewhere in India)
@@ -27,7 +27,7 @@ export interface PlaceDetails {
 export const newSessionToken = () => crypto.randomUUID();
 
 async function call<T>(url: string, init: RequestInit, fieldMask: string): Promise<T> {
-  if (!KEY) throw new Error("Google search is not set up yet (VITE_GOOGLE_MAPS_KEY missing).");
+  if (!KEY) throw new Error("Google search is not set up yet (GOOGLE_API_KEY missing).");
   const res = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": KEY, "X-Goog-FieldMask": fieldMask, ...(init.headers ?? {}) },

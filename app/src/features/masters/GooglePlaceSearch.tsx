@@ -39,7 +39,7 @@ export function GooglePlaceSearch({ initial, onPick }: { initial: string; onPick
   }, [q, open]);
 
   if (!placesEnabled)
-    return <Notice tone="warn">Google search isn't set up yet. Add the Google Maps key (VITE_GOOGLE_MAPS_KEY) to the app settings to fill branch locations automatically.</Notice>;
+    return <Notice tone="warn">Google search isn't set up yet. Add the Google Maps key (GOOGLE_API_KEY) to the app settings to fill branch locations automatically.</Notice>;
 
   return (
     <div>
