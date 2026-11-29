@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, ExternalLink, MapPin, Plus, Search, Upload } from "lucide-react";
+import { Building2, CheckCircle2, ExternalLink, MapPin, Plus, Search, Upload } from "lucide-react";
 import { useMe } from "../../shared/lib/auth";
 import { qk, useBanks, useEquipment, useRegionalOffices, useSites } from "../../shared/lib/data";
 import { EQUIPMENT, SITE_TYPES, equipmentLabel, mapsLink, siteTypeLabel } from "../../shared/lib/format";
@@ -10,8 +10,9 @@ import { parseCsv } from "../../shared/lib/device";
 import type { Equipment, EquipmentType, Site, SiteType } from "../../shared/lib/types";
 import { Fab, Page, TopBar } from "../../shared/ui/AppShell";
 import { BanksSection } from "./Banks";
+import { GooglePlaceSearch } from "./GooglePlaceSearch";
 import { toast } from "../../shared/ui/toast";
-import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, SectionTitle, Select, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
+import { Button, EmptyState, ErrorBox, Field, Input, ListRow, Notice, Pill, SectionTitle, Select, Sheet, ListSkeleton, Spinner, Textarea, Toggle } from "../../shared/ui/ui";
 
 export function BranchesPage() {
   const me = useMe();
@@ -72,6 +73,7 @@ export function BranchesPage() {
               muted={!s.is_active}
               title={`${code(s.bank_id)} · ${s.name}`}
               sub={[siteTypeLabel(s.site_type), s.branch_code && `Code ${s.branch_code}`, s.area].filter(Boolean).join(" · ")}
+              right={s.is_active && s.lat == null ? <Pill tone="amber">No pin</Pill> : undefined}
               onClick={() => navigate(`/o/more/branches/${s.id}`)}
             />
           ))}
@@ -203,6 +205,29 @@ export function BranchForm() {
               </Select>
             </Field>
           </div>
+          {admin && (
+            <div className="rounded-lg border border-brand-100 bg-brand-tint/60 p-3">
+              <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-accent">
+                <Search className="h-4 w-4" aria-hidden /> {f.lat ? "Change the Google Maps location" : "Find this branch on Google Maps"}
+              </div>
+              <GooglePlaceSearch
+                initial=""
+                onPick={(d) =>
+                  setF((x) => ({
+                    ...x,
+                    name: x.name.trim() ? x.name : d.name,
+                    address: d.address || x.address,
+                    city: d.city ?? x.city,
+                    pincode: d.pincode ?? x.pincode,
+                    area: x.area.trim() ? x.area : d.area ?? x.area,
+                    lat: d.lat.toFixed(6),
+                    lng: d.lng.toFixed(6),
+                  }))
+                }
+              />
+              <p className="mt-2 text-xs text-ink-muted">Pick the right result: its exact pin, address, city and pincode are filled in for technicians' directions.</p>
+            </div>
+          )}
           <Field label="Branch / ATM name" required>
             <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Bhuj Main Branch" />
           </Field>
@@ -233,20 +258,24 @@ export function BranchForm() {
               <Input inputMode="numeric" value={f.pincode} onChange={(e) => set("pincode", e.target.value)} />
             </Field>
           </div>
-          <div className="rounded-lg border border-ink-line bg-muted/60 p-3 text-sm">
+          <div className={`rounded-lg border p-3 text-sm ${f.lat && f.lng ? "border-success/25 bg-success-tint" : "border-warn/30 bg-warn-tint"}`}>
             <div className="flex items-start gap-2.5">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+              {f.lat && f.lng ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
+              ) : (
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden />
+              )}
               <div className="min-w-0 flex-1">
-                <div className="font-medium text-ink">Location</div>
+                <div className="font-medium text-ink">{f.lat && f.lng ? "Location pinned" : "Location not pinned yet"}</div>
                 <p className="text-xs text-ink-muted">
                   {f.lat && f.lng
-                    ? "Saved from the technician's first visit. Directions open Google Maps straight to it."
-                    : "Directions find the branch on Google Maps by name and address. The exact pin is saved automatically the first time a technician taps “Reached” here."}
+                    ? "Technicians' Directions open Google Maps straight to this pin."
+                    : "Search the branch on Google Maps above. Until then, Directions search by name and address."}
                 </p>
               </div>
             </div>
             {mapsUrl && (
-              <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent">
+              <a href={mapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent">
                 <ExternalLink className="h-4 w-4" aria-hidden /> Check on Google Maps
               </a>
             )}
